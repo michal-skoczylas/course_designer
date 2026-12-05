@@ -1822,6 +1822,219 @@
   }
 
   // =========================================================================
+  // ZAZNACZANIE, PRZESUWANIE I OBRÓT CAŁYCH BRYŁ (FACE-GRID)
+  // =========================================================================
+
+  function getConnectedComponentKeys(panelsMap, startKey) {
+    const result = new Set();
+    if (!panelsMap || !panelsMap.has(startKey)) return result;
+
+    const edgeToKeys = new Map();
+    panelsMap.forEach((p, key) => {
+      const edges = panelEdges(p);
+      for (let i = 0; i < edges.length; i++) {
+        const ek = edges[i];
+        let arr = edgeToKeys.get(ek);
+        if (!arr) {
+          arr = [];
+          edgeToKeys.set(ek, arr);
+        }
+        arr.push(key);
+      }
+    });
+
+    const queue = [startKey];
+    result.add(startKey);
+    let qIdx = 0;
+    while (qIdx < queue.length) {
+      const curKey = queue[qIdx++];
+      const curPanel = panelsMap.get(curKey);
+      const edges = panelEdges(curPanel);
+      for (let i = 0; i < edges.length; i++) {
+        const neighbors = edgeToKeys.get(edges[i]) || [];
+        for (let j = 0; j < neighbors.length; j++) {
+          const nk = neighbors[j];
+          if (!result.has(nk)) {
+            result.add(nk);
+            queue.push(nk);
+          }
+        }
+      }
+    }
+    return result;
+  }
+
+  function _normalizeKeySet(selectedKeys) {
+    if (selectedKeys instanceof Set) return selectedKeys;
+    if (Array.isArray(selectedKeys)) return new Set(selectedKeys);
+    return new Set();
+  }
+
+  function previewMovePanels(panelsMap, selectedKeys, dx, dy, dz, cfg) {
+    const c = normalizeConfig(cfg);
+    const sel = _normalizeKeySet(selectedKeys);
+    if (!panelsMap || sel.size === 0) {
+      return { valid: false, reason: 'Brak zaznaczonych mat.', movedPanels: [] };
+    }
+    const ixDelta = Math.round(dx || 0);
+    const iyDelta = Math.round(dy || 0);
+    const izDelta = Math.round(dz || 0);
+    const movedPanels = [];
+    let valid = true;
+    let reason = '';
+
+    sel.forEach(oldKey => {
+      const p = panelsMap.get(oldKey);
+      if (!p) return;
+      const nx = p.ix + ixDelta;
+      const ny = p.iy + iyDelta;
+      const nz = p.iz + izDelta;
+      const newKey = panelKey(p.type, nx, ny, nz);
+      movedPanels.push({
+        oldKey,
+        newKey,
+        type: p.type,
+        ix: nx,
+        iy: ny,
+        iz: nz,
+        colorId: p.colorId,
+      });
+      if (!isValidPanel(p.type, nx, ny, nz, c)) {
+        valid = false;
+        if (!reason) reason = 'Bryła wychodzi poza strefę roboczą.';
+      } else if (panelsMap.has(newKey) && !sel.has(newKey)) {
+        valid = false;
+        if (!reason) reason = 'Kolizja z inną matą na arenie.';
+      }
+    });
+
+    if (movedPanels.length === 0) {
+      return { valid: false, reason: 'Brak poprawnych mat w zaznaczeniu.', movedPanels: [] };
+    }
+    return { valid, reason, movedPanels };
+  }
+
+  function _gridBoundsOfPanels(panelsList) {
+    let minX = Infinity, maxX = -Infinity;
+    let minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < panelsList.length; i++) {
+      const p = panelsList[i];
+      const x0 = p.ix;
+      const x1 = p.type === 'VX' ? p.ix : p.ix + 1;
+      const y0 = p.iy;
+      const y1 = p.type === 'VY' ? p.iy : p.iy + 1;
+      if (x0 < minX) minX = x0;
+      if (x1 > maxX) maxX = x1;
+      if (y0 < minY) minY = y0;
+      if (y1 > maxY) maxY = y1;
+    }
+    return { minX, maxX, minY, maxY, w: maxX - minX, h: maxY - minY };
+  }
+
+  function previewRotatePanels90(panelsMap, selectedKeys, cfg, dir = 1) {
+    const c = normalizeConfig(cfg);
+    const sel = _normalizeKeySet(selectedKeys);
+    if (!panelsMap || sel.size === 0) {
+      return { valid: false, reason: 'Brak zaznaczonych mat.', movedPanels: [] };
+    }
+
+    const origPanels = [];
+    sel.forEach(oldKey => {
+      const p = panelsMap.get(oldKey);
+      if (p) origPanels.push({ oldKey, ...p });
+    });
+    if (origPanels.length === 0) {
+      return { valid: false, reason: 'Brak zaznaczonych mat.', movedPanels: [] };
+    }
+
+    const oldB = _gridBoundsOfPanels(origPanels);
+    const oldCx = (oldB.minX + oldB.maxX) * 0.5;
+    const oldCy = (oldB.minY + oldB.maxY) * 0.5;
+
+    const ccw = dir >= 0;
+    const rotatedRaw = origPanels.map(p => {
+      let type = p.type;
+      let ix = p.ix;
+      let iy = p.iy;
+      if (ccw) {
+        if (p.type === 'H') {
+          ix = -p.iy - 1;
+          iy = p.ix;
+        } else if (p.type === 'VX') {
+          type = 'VY';
+          ix = -p.iy - 1;
+          iy = p.ix;
+        } else {
+          type = 'VX';
+          ix = -p.iy;
+          iy = p.ix;
+        }
+      } else {
+        if (p.type === 'H') {
+          ix = p.iy;
+          iy = -p.ix - 1;
+        } else if (p.type === 'VX') {
+          type = 'VY';
+          ix = p.iy;
+          iy = -p.ix;
+        } else {
+          type = 'VX';
+          ix = p.iy;
+          iy = -p.ix - 1;
+        }
+      }
+      return { oldKey: p.oldKey, type, ix, iy, iz: p.iz, colorId: p.colorId };
+    });
+
+    const newB = _gridBoundsOfPanels(rotatedRaw);
+    const newCx = (newB.minX + newB.maxX) * 0.5;
+    const newCy = (newB.minY + newB.maxY) * 0.5;
+    const dxRaw = oldCx - newCx;
+    const dyRaw = oldCy - newCy;
+
+    // Symetryczne wyrównanie środka (zapobiega dryfowi przy 4 kolejnych obrotach o 90° dla kształtów o różnej parzystości W/H)
+    let shiftX, shiftY;
+    if (oldB.w % 2 !== oldB.h % 2) {
+      if (oldB.w % 2 === 0) {
+        shiftX = Math.floor(dxRaw + 1e-9);
+        shiftY = Math.ceil(dyRaw - 1e-9);
+      } else {
+        shiftX = Math.ceil(dxRaw - 1e-9);
+        shiftY = Math.floor(dyRaw + 1e-9);
+      }
+    } else {
+      shiftX = Math.round(dxRaw);
+      shiftY = Math.round(dyRaw);
+    }
+
+    let valid = true;
+    let reason = '';
+    const movedPanels = rotatedRaw.map(rp => {
+      const ix = rp.ix + shiftX;
+      const iy = rp.iy + shiftY;
+      const newKey = panelKey(rp.type, ix, iy, rp.iz);
+      if (!isValidPanel(rp.type, ix, iy, rp.iz, c)) {
+        valid = false;
+        if (!reason) reason = 'Obrócona bryła wychodzi poza strefę roboczą.';
+      } else if (panelsMap.has(newKey) && !sel.has(newKey)) {
+        valid = false;
+        if (!reason) reason = 'Obrócona bryła koliduje z inną matą.';
+      }
+      return {
+        oldKey: rp.oldKey,
+        newKey,
+        type: rp.type,
+        ix,
+        iy,
+        iz: rp.iz,
+        colorId: rp.colorId,
+      };
+    });
+
+    return { valid, reason, movedPanels };
+  }
+
+  // =========================================================================
   // SERIALIZACJA PROJEKTU (.JSON) I PRESETY
   // =========================================================================
 
@@ -1969,6 +2182,9 @@
     buildCornerPanels,
     buildGatePanels,
     buildWallPanels,
+    getConnectedComponentKeys,
+    previewMovePanels,
+    previewRotatePanels90,
     aabbDistance,
     segmentIntersectsAABB,
     isSegmentClear,

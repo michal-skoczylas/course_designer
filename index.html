@@ -147,6 +147,9 @@
         <button data-tool="wall" class="tool-btn flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium hover:bg-slate-800/70">
           <span>▮ Ścianka ze stopką</span><kbd class="text-[10px] font-mono text-slate-400">5</kbd>
         </button>
+        <button data-tool="select" class="tool-btn flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium hover:bg-slate-800/70">
+          <span>⬚ Zaznacz / Przesuń</span><kbd class="text-[10px] font-mono text-slate-400">6</kbd>
+        </button>
         <div class="grid grid-cols-2 gap-1 mt-1">
           <button data-tool="erase" class="tool-btn flex items-center justify-between px-2 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium hover:bg-red-900/40">
             <span>✕ Gumka</span><kbd class="text-[10px] font-mono text-slate-400">X</kbd>
@@ -202,6 +205,29 @@
           </label>
         </div>
         <button id="btnRotateGate" class="w-full py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-[11px] font-medium">↻ Oś bramy (<kbd class="font-mono text-cyan-400">R</kbd>)</button>
+      </div>
+
+      <div id="optSelectMove" class="hidden space-y-2 text-[11px]">
+        <div id="selCountVal" class="font-mono text-cyan-300">Kliknij bryłę na scenie</div>
+        <label class="flex items-center gap-1.5 cursor-pointer text-[10px] text-slate-300">
+          <input id="chkSelectSingle" type="checkbox" class="rounded" />
+          <span>Zaznaczaj pojedynczą matę</span>
+        </label>
+        <div class="grid grid-cols-3 gap-1">
+          <button id="btnSelXM" disabled class="py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 border border-slate-700 rounded font-mono text-[10px]">-X</button>
+          <button id="btnSelYP" disabled class="py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 border border-slate-700 rounded font-mono text-[10px]">+Y</button>
+          <button id="btnSelXP" disabled class="py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 border border-slate-700 rounded font-mono text-[10px]">+X</button>
+          <button id="btnSelZM" disabled class="py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 border border-slate-700 rounded font-mono text-[10px]">-Z</button>
+          <button id="btnSelYM" disabled class="py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 border border-slate-700 rounded font-mono text-[10px]">-Y</button>
+          <button id="btnSelZP" disabled class="py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 border border-slate-700 rounded font-mono text-[10px]">+Z</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1">
+          <button id="btnSelRotate" disabled class="py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 border border-slate-700 rounded text-[10px] font-medium">↻ Obróć 90° (R)</button>
+          <button id="btnSelDuplicate" disabled class="py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 border border-slate-700 rounded text-[10px] font-medium">⧉ Duplikuj</button>
+          <button id="btnSelPaint" disabled class="py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 border border-slate-700 rounded text-[10px] font-medium">◈ Pomaluj</button>
+          <button id="btnSelDelete" disabled class="py-1 bg-slate-800 hover:bg-red-700/80 disabled:opacity-35 border border-slate-700 rounded text-[10px] font-medium text-red-200">✕ Usuń</button>
+        </div>
+        <p class="text-[10px] text-slate-400 leading-snug">Przeciągnij bryłę LPM (Shift: góra/dół Z, strzałki: przesuw co 30 cm).</p>
       </div>
 
       <!-- Poziom Z -->
@@ -362,9 +388,10 @@
             <span class="text-slate-400">Wysokość stawiania Z:</span>
             <span id="pathHeightVal" class="font-mono text-cyan-300">0.55 m</span>
           </div>
-          <input id="pathHeightSlider" type="range" min="0.15" max="2.20" step="0.05" value="0.55" class="w-full" />
+          <input id="pathHeightSlider" type="range" min="0.00" max="2.20" step="0.05" value="0.55" class="w-full" />
           <div class="flex items-center justify-between gap-1 pt-0.5">
             <div class="flex gap-1">
+              <button data-zpreset="0.00" class="path-z-preset px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-[10px] font-mono text-slate-300">0.00m</button>
               <button data-zpreset="0.50" class="path-z-preset px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-[10px] font-mono text-slate-300">0.50m</button>
               <button data-zpreset="0.60" class="path-z-preset px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-[10px] font-mono text-slate-300">0.60m</button>
               <button data-zpreset="1.00" class="path-z-preset px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-[10px] font-mono text-slate-300">1.00m</button>
@@ -485,7 +512,7 @@
       panels: new Map(), // key -> { type, ix, iy, iz, colorId, mesh, edges }
       analysis: null,
 
-      activeTool: 'panel', // panel | column | corner | gate | wall | erase | paint | start | waypoint | finish | path_edit
+      activeTool: 'panel', // panel | column | corner | gate | wall | select | erase | paint | start | waypoint | finish | path_edit
       panelOrient: 'VX',   // VX | VY | H
       zLock: null,         // null (Auto) lub 0..workNz
       prefabRot: 0,        // 0..3 dla narożnika, 0/1 dla osi bramy/ścianki
@@ -495,6 +522,10 @@
       gateOpenH: 2,
       gateBaseH: 1,
       activeColor: 'blue',
+
+      selectedKeys: new Set(),
+      selectSingleMat: false,
+      draggingStruct: null,
 
       showHoverPlane: true,
       showStability: true,
@@ -568,11 +599,12 @@
 
     const arenaGroup = new THREE.Group();
     const panelsGroup = new THREE.Group();
+    const selectionGroup = new THREE.Group();
     const ghostGroup = new THREE.Group();
     const pathGroup = new THREE.Group();
     const csvGroup = new THREE.Group();
     const droneGroup = new THREE.Group();
-    scene.add(arenaGroup, panelsGroup, ghostGroup, pathGroup, csvGroup, droneGroup);
+    scene.add(arenaGroup, panelsGroup, selectionGroup, ghostGroup, pathGroup, csvGroup, droneGroup);
 
     function disableRaycast(obj) {
       obj.raycast = () => {};
@@ -592,6 +624,7 @@
     const edgeMatNormal = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.5 });
     const edgeMatFloat = new THREE.LineBasicMaterial({ color: 0xef4444 });
     const edgeMatUnbraced = new THREE.LineBasicMaterial({ color: 0xf59e0b });
+    const edgeMatSelected = new THREE.LineBasicMaterial({ color: 0xfacc15 });
 
     const ghostMatOk = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.42, depthWrite: false });
     const ghostMatBad = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.45, depthWrite: false });
@@ -866,7 +899,9 @@
 
       state.panels.forEach((p, key) => {
         if (!p.edges) return;
-        if (state.showStability && an.floatingKeys.has(key)) {
+        if (state.selectedKeys.has(key)) {
+          p.edges.material = edgeMatSelected;
+        } else if (state.showStability && an.floatingKeys.has(key)) {
           p.edges.material = edgeMatFloat;
         } else if (state.showStability && an.unbracedKeys.has(key)) {
           p.edges.material = edgeMatUnbraced;
@@ -874,6 +909,8 @@
           p.edges.material = edgeMatNormal;
         }
       });
+
+      refreshSelectionVisuals();
 
       // Aktualizacja BOM
       document.getElementById('bomTotalMats').textContent = `${an.totalMats} szt.`;
@@ -927,6 +964,135 @@
 
       rebuildTestPath3D();
       recheckCsvLogs();
+    }
+
+    function refreshSelectionVisuals() {
+      disposeGroup(selectionGroup);
+      // Usuń nieistniejące klucze (np. po Undo/Clear)
+      Array.from(state.selectedKeys).forEach(k => {
+        if (!state.panels.has(k)) state.selectedKeys.delete(k);
+      });
+
+      const an = state.analysis;
+      state.panels.forEach((p, key) => {
+        if (!p.edges) return;
+        if (state.selectedKeys.has(key)) {
+          p.edges.material = edgeMatSelected;
+        } else if (state.showStability && an && an.floatingKeys.has(key)) {
+          p.edges.material = edgeMatFloat;
+        } else if (state.showStability && an && an.unbracedKeys.has(key)) {
+          p.edges.material = edgeMatUnbraced;
+        } else {
+          p.edges.material = edgeMatNormal;
+        }
+      });
+
+      const count = state.selectedKeys.size;
+      const lbl = document.getElementById('selCountVal');
+      if (lbl) {
+        lbl.textContent = count > 0 ? `Zaznaczono: ${count} mat` : 'Kliknij bryłę na scenie';
+      }
+      ['btnSelXM', 'btnSelXP', 'btnSelYM', 'btnSelYP', 'btnSelZM', 'btnSelZP', 'btnSelRotate', 'btnSelDuplicate', 'btnSelPaint', 'btnSelDelete'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = count === 0;
+      });
+
+      if (count === 0) return;
+
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      state.selectedKeys.forEach(k => {
+        const p = state.panels.get(k);
+        if (!p) return;
+        const b = E.panelBoxOt(p, state.config);
+        if (b.min[0] < minX) minX = b.min[0];
+        if (b.min[1] < minY) minY = b.min[1];
+        if (b.min[2] < minZ) minZ = b.min[2];
+        if (b.max[0] > maxX) maxX = b.max[0];
+        if (b.max[1] > maxY) maxY = b.max[1];
+        if (b.max[2] > maxZ) maxZ = b.max[2];
+      });
+      if (!Number.isFinite(minX)) return;
+
+      const pad = 0.015;
+      const sx = (maxX - minX) + pad * 2;
+      const sy = (maxY - minY) + pad * 2;
+      const sz = (maxZ - minZ) + pad * 2;
+      const boxWire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(sx, sz, sy)),
+        new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9 })
+      );
+      const [bx, by, bz] = E.otToThree((minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5);
+      boxWire.position.set(bx, by, bz);
+      boxWire.raycast = () => {};
+      selectionGroup.add(boxWire);
+    }
+
+    function commitMovedPanels(movedPanels, keepSelection = true, isDuplicate = false) {
+      if (!movedPanels || movedPanels.length === 0) return false;
+      if (!isDuplicate) {
+        for (const mp of movedPanels) {
+          const ex = state.panels.get(mp.oldKey);
+          if (ex) {
+            panelsGroup.remove(ex.mesh);
+            ex.mesh.geometry.dispose();
+            ex.edges.geometry.dispose();
+            state.panels.delete(mp.oldKey);
+          }
+        }
+      }
+      const nextSel = new Set();
+      for (const mp of movedPanels) {
+        if (state.panels.has(mp.newKey)) continue;
+        const p = { type: mp.type, ix: mp.ix, iy: mp.iy, iz: mp.iz, colorId: mp.colorId };
+        const { mesh, edges } = createPanelMesh(p);
+        p.mesh = mesh;
+        p.edges = edges;
+        state.panels.set(mp.newKey, p);
+        panelsGroup.add(mesh);
+        nextSel.add(mp.newKey);
+      }
+      if (keepSelection) {
+        state.selectedKeys = nextSel;
+      }
+      pushHistory();
+      refreshAnalysisAndUI();
+      return true;
+    }
+
+    function moveSelectionBy(dx, dy, dz) {
+      if (state.selectedKeys.size === 0) return false;
+      const prev = E.previewMovePanels(state.panels, state.selectedKeys, dx, dy, dz, state.config);
+      if (!prev.valid) {
+        showToast(prev.reason || 'Nie można przesunąć zaznaczonej bryły.', 'error');
+        return false;
+      }
+      return commitMovedPanels(prev.movedPanels, true, false);
+    }
+
+    function rotateSelection90(dir = 1) {
+      if (state.selectedKeys.size === 0) return false;
+      const prev = E.previewRotatePanels90(state.panels, state.selectedKeys, state.config, dir);
+      if (!prev.valid) {
+        showToast(prev.reason || 'Nie można obrócić bryły w tym miejscu.', 'error');
+        return false;
+      }
+      return commitMovedPanels(prev.movedPanels, true, false);
+    }
+
+    function duplicateSelection() {
+      if (state.selectedKeys.size === 0) return false;
+      const offsets = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1]];
+      for (const [dx, dy, dz] of offsets) {
+        const prev = E.previewMovePanels(state.panels, state.selectedKeys, dx, dy, dz, state.config);
+        if (prev.valid) {
+          commitMovedPanels(prev.movedPanels, true, true);
+          showToast(`Zduplikowano bryłę (${prev.movedPanels.length} mat).`, 'success');
+          return true;
+        }
+      }
+      showToast('Brak wolnego miejsca obok zaznaczonej bryły do duplikacji.', 'error');
+      return false;
     }
 
     // =========================================================================
@@ -992,12 +1158,17 @@
     // =========================================================================
     const raycaster = new THREE.Raycaster();
     const pointerNDC = new THREE.Vector2();
-    let currentPreview = null; // { mode, items, valid, hitKey, pathPt, hitWp }
+    let currentPreview = null; // { mode, items, valid, hitKey, pathPt, hitWp, hitGizmo }
     let waypointHitMeshes = [];
+    let gizmoZHitMeshes = [];
 
     const pathMatSafe = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
     const pathMatNear = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
     const pathMatCol = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const gizmoZMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const gizmoZUpMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const gizmoZDnMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+    const hitInvisibleMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
     const wpMatMap = {
       start: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
       finish: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
@@ -1027,6 +1198,20 @@
       return { x: ox, y: oy, z: zOt };
     }
 
+    function intersectVerticalZ(clientX, clientY, anchorOt) {
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      if (Math.abs(camDir.y) > 0.92) return null;
+      camDir.y = 0;
+      if (camDir.lengthSq() < 1e-6) return null;
+      camDir.normalize();
+      const anchorThree = new THREE.Vector3(...E.otToThree(anchorOt.x, anchorOt.y, anchorOt.z));
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camDir, anchorThree);
+      setPointerNDC(clientX, clientY);
+      const target = new THREE.Vector3();
+      return raycaster.ray.intersectPlane(plane, target) ? target.y : null;
+    }
+
     function snapAndClampPathPt(ox, oy, oz) {
       const cfg = state.config;
       const wb = E.getWorkBounds(cfg);
@@ -1039,7 +1224,7 @@
         x = Math.max(wb.x0, Math.min(wb.x1, x));
         y = Math.max(wb.y0, Math.min(wb.y1, y));
       }
-      const z = Math.max(0.10, Math.min(cfg.cageH - 0.08, oz));
+      const z = Math.max(0.00, Math.min(cfg.cageH - 0.08, oz));
       return {
         x: Number(x.toFixed(3)),
         y: Number(y.toFixed(3)),
@@ -1047,11 +1232,24 @@
       };
     }
 
+    function getHitGizmoZ(clientX, clientY) {
+      if (gizmoZHitMeshes.length === 0) return null;
+      setPointerNDC(clientX, clientY);
+      const hits = raycaster.intersectObjects(gizmoZHitMeshes, false);
+      return hits.length > 0 ? hits[0].object : null;
+    }
+
     function getHitWaypoint(clientX, clientY) {
       if (waypointHitMeshes.length === 0) return null;
       setPointerNDC(clientX, clientY);
       const hits = raycaster.intersectObjects(waypointHitMeshes, false);
       return hits.length > 0 ? hits[0].object : null;
+    }
+
+    function getHitPanelOnly(clientX, clientY) {
+      setPointerNDC(clientX, clientY);
+      const hits = raycaster.intersectObjects(panelsGroup.children, false);
+      return hits.length > 0 ? hits[0] : null;
     }
 
     function getHitInfo(clientX, clientY) {
@@ -1099,20 +1297,37 @@
     function updateGhostAt(clientX, clientY) {
       disposeGroup(ghostGroup);
       currentPreview = null;
+      renderer.domElement.style.cursor = '';
 
       const cfg = state.config;
       const wb = E.getWorkBounds(cfg);
+
+      // Sprawdź najpierw czy kursor jest nad gizmem osi Z (działa we wszystkich narzędziach trasy)
+      if (['start', 'waypoint', 'finish', 'path_edit'].includes(state.activeTool)) {
+        const hitGizmo = getHitGizmoZ(clientX, clientY);
+        if (hitGizmo) {
+          const { kind, wpIndex } = hitGizmo.userData;
+          const pt = getWaypointRefPt({ kind, wpIndex });
+          if (pt) {
+            renderer.domElement.style.cursor = 'ns-resize';
+            currentPreview = { mode: state.activeTool, hitGizmo: { kind, wpIndex }, hitWp: { kind, wpIndex }, valid: true };
+            document.getElementById('hudHover').textContent = `Oś Z [${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}, Z=${pt.z.toFixed(2)} m] — przeciągnij LPM w górę lub w dół`;
+            return;
+          }
+        }
+      }
 
       // Edycja / przesuwanie punktów trasy
       if (state.activeTool === 'path_edit') {
         const hitMesh = getHitWaypoint(clientX, clientY);
         if (!hitMesh) {
-          document.getElementById('hudHover').textContent = 'Kliknij i przeciągnij punkt trasy (Shift = zmiana Z, PPM = usuń)';
+          document.getElementById('hudHover').textContent = 'Kliknij punkt, aby go zaznaczyć i przeciągnąć (strzałki = oś Z, PPM = usuń)';
           return;
         }
         const { kind, wpIndex } = hitMesh.userData;
         const pt = getWaypointRefPt({ kind, wpIndex });
         if (!pt) return;
+        renderer.domElement.style.cursor = 'grab';
         const ring = new THREE.Mesh(
           new THREE.TorusGeometry(0.085, 0.01, 8, 24),
           new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9 })
@@ -1122,7 +1337,7 @@
         ring.raycast = () => {};
         ghostGroup.add(ring);
         currentPreview = { mode: 'path_edit', hitWp: { kind, wpIndex }, valid: true };
-        document.getElementById('hudHover').textContent = `Punkt [${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}, ${pt.z.toFixed(2)}] — przeciągnij LPM (Shift: Z) | PPM: usuń`;
+        document.getElementById('hudHover').textContent = `Punkt [${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}, ${pt.z.toFixed(2)}] — przeciągnij LPM (strzałki / Shift: oś Z) | PPM: usuń`;
         return;
       }
 
@@ -1181,6 +1396,36 @@
       const hitNormOt = hit.face ? E.threeToOt(hit.face.normal.x, hit.face.normal.y, hit.face.normal.z) : [0, 0, 1];
       const hitPanel = hit.object.userData && hit.object.userData.isPanel ? hit.object.userData.panel : null;
       const hitKey = hit.object.userData ? hit.object.userData.key : null;
+
+      // Zaznaczanie / przesuwanie całych brył
+      if (state.activeTool === 'select') {
+        if (!hitPanel) {
+          currentPreview = { mode: 'select', hitKey: null, valid: true };
+          document.getElementById('hudHover').textContent = state.selectedKeys.size > 0
+            ? `Zaznaczono ${state.selectedKeys.size} mat — kliknij pustą podłogę aby odznaczyć`
+            : 'Kliknij bryłę na scenie, aby ją zaznaczyć i przesunąć';
+          return;
+        }
+        renderer.domElement.style.cursor = 'grab';
+        const compKeys = state.selectSingleMat
+          ? new Set([hitKey])
+          : E.getConnectedComponentKeys(state.panels, hitKey);
+        compKeys.forEach(k => {
+          const p = state.panels.get(k);
+          if (!p) return;
+          const box = E.panelBoxOt(p, cfg);
+          const gm = new THREE.Mesh(
+            new THREE.BoxGeometry(box.sx + 0.006, box.sz + 0.006, box.sy + 0.006),
+            ghostMatOk
+          );
+          gm.position.set(...E.otToThree(box.cx, box.cy, box.cz));
+          gm.raycast = () => {};
+          ghostGroup.add(gm);
+        });
+        currentPreview = { mode: 'select', hitKey, compKeys, valid: true };
+        document.getElementById('hudHover').textContent = `Bryła (${compKeys.size} mat) — kliknij aby zaznaczyć lub przeciągnij LPM (Shift: Z)`;
+        return;
+      }
 
       // Gumka lub malowanie
       if (state.activeTool === 'erase' || state.activeTool === 'paint') {
@@ -1424,7 +1669,7 @@
           <div class="grid grid-cols-3 gap-1">
             <label class="flex items-center gap-0.5 text-slate-400">X<input data-axis="x" type="number" step="0.05" value="${pt.x.toFixed(2)}" class="wp-coord w-full bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-white" /></label>
             <label class="flex items-center gap-0.5 text-slate-400">Y<input data-axis="y" type="number" step="0.05" value="${pt.y.toFixed(2)}" class="wp-coord w-full bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-white" /></label>
-            <label class="flex items-center gap-0.5 text-slate-400">Z<input data-axis="z" type="number" step="0.05" min="0.10" max="3.00" value="${pt.z.toFixed(2)}" class="wp-coord w-full bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-white" /></label>
+            <label class="flex items-center gap-0.5 text-slate-400">Z<input data-axis="z" type="number" step="0.05" min="0.00" max="3.00" value="${pt.z.toFixed(2)}" class="wp-coord w-full bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-white" /></label>
           </div>
         `;
 
@@ -1443,7 +1688,7 @@
             setWaypointRefPt({ kind: pt.kind, wpIndex: pt.wpIndex }, {
               x: Number(x.toFixed(3)),
               y: Number(y.toFixed(3)),
-              z: Math.max(0.10, Math.min(state.config.cageH - 0.05, Number(z.toFixed(2)))),
+              z: Math.max(0.00, Math.min(state.config.cageH - 0.05, Number(z.toFixed(2)))),
             });
             state.selectedWp = { kind: pt.kind, wpIndex: pt.wpIndex };
             rebuildTestPath3D({ skipListRender: true });
@@ -1567,6 +1812,7 @@
     function rebuildTestPath3D(opts = {}) {
       disposeGroup(pathGroup);
       waypointHitMeshes = [];
+      gizmoZHitMeshes = [];
 
       const pathObj = getCurrentPathObj();
       const anchors = E.getOrderedAnchors(pathObj);
@@ -1587,9 +1833,16 @@
           wpMatMap[matKey]
         );
         m.position.set(...p3);
-        m.userData = { isWaypoint: true, kind: pt.kind, wpIndex: pt.wpIndex, sharedMat: true };
+        m.userData = { sharedMat: true };
+        m.raycast = () => {};
         pathGroup.add(m);
-        waypointHitMeshes.push(m);
+
+        // Powiększona niewidoczna strefa trafienia punktu (łatwiejsze chwytanie)
+        const hitSp = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 12), hitInvisibleMat);
+        hitSp.position.set(...p3);
+        hitSp.userData = { isWaypoint: true, kind: pt.kind, wpIndex: pt.wpIndex, sharedMat: true };
+        pathGroup.add(hitSp);
+        waypointHitMeshes.push(hitSp);
 
         // Rzut pionowy na podłogę + dysk
         const dropGeo = new THREE.BufferGeometry().setFromPoints([
@@ -1611,7 +1864,7 @@
         disc.raycast = () => {};
         pathGroup.add(disc);
 
-        // Pierścień zaznaczenia
+        // Pierścień zaznaczenia + Gizmo 3D osi Z
         const isSel = state.selectedWp &&
           state.selectedWp.kind === pt.kind &&
           (pt.kind !== 'wp' || state.selectedWp.wpIndex === pt.wpIndex);
@@ -1624,6 +1877,46 @@
           ring.position.set(...p3);
           ring.raycast = () => {};
           pathGroup.add(ring);
+
+          const topZ = Math.min(state.config.cageH - 0.04, pt.z + 0.24);
+          const botZ = pt.z >= 0.22 ? pt.z - 0.20 : Math.max(0.025, pt.z - 0.12);
+          const shaftLen = Math.max(0.04, topZ - botZ);
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, shaftLen, 8), gizmoZMat);
+          shaft.position.set(p3[0], (topZ + botZ) * 0.5, p3[2]);
+          shaft.userData.sharedMat = true;
+          shaft.raycast = () => {};
+          pathGroup.add(shaft);
+
+          if (topZ > pt.z + 0.06) {
+            const upCone = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.065, 12), gizmoZUpMat);
+            upCone.position.set(p3[0], topZ, p3[2]);
+            upCone.userData.sharedMat = true;
+            upCone.raycast = () => {};
+            pathGroup.add(upCone);
+
+            const upHitLen = Math.max(0.08, topZ - (pt.z + 0.05) + 0.04);
+            const upHit = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, upHitLen, 10), hitInvisibleMat);
+            upHit.position.set(p3[0], (pt.z + 0.05 + topZ + 0.04) * 0.5, p3[2]);
+            upHit.userData = { isGizmoZ: true, kind: pt.kind, wpIndex: pt.wpIndex, sharedMat: true };
+            pathGroup.add(upHit);
+            gizmoZHitMeshes.push(upHit);
+          }
+
+          if (pt.z > 0.06 && botZ < pt.z - 0.04) {
+            const dnCone = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.065, 12), gizmoZDnMat);
+            dnCone.rotation.x = Math.PI;
+            dnCone.position.set(p3[0], botZ, p3[2]);
+            dnCone.userData.sharedMat = true;
+            dnCone.raycast = () => {};
+            pathGroup.add(dnCone);
+
+            const dnHitLen = Math.max(0.08, (pt.z - 0.05) - botZ + 0.04);
+            const dnHit = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, dnHitLen, 10), hitInvisibleMat);
+            dnHit.position.set(p3[0], (botZ - 0.02 + pt.z - 0.05) * 0.5, p3[2]);
+            dnHit.userData = { isGizmoZ: true, kind: pt.kind, wpIndex: pt.wpIndex, sharedMat: true };
+            pathGroup.add(dnHit);
+            gizmoZHitMeshes.push(dnHit);
+          }
         }
 
         // Etykieta punktu
@@ -1639,7 +1932,7 @@
         }
         const sp = createTextSprite(lblTxt, lblCol);
         sp.scale.set(0.45, 0.11, 1);
-        sp.position.set(p3[0], p3[1] + 0.11, p3[2]);
+        sp.position.set(p3[0], p3[1] + (isSel ? 0.34 : 0.11), p3[2]);
         pathGroup.add(sp);
       });
 
@@ -1777,11 +2070,16 @@
 
     function selectTool(tool) {
       state.activeTool = tool;
+      if (tool !== 'select' && state.selectedKeys.size > 0) {
+        state.selectedKeys.clear();
+        refreshSelectionVisuals();
+      }
       document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
       document.getElementById('optPanelMode').classList.toggle('hidden', tool !== 'panel');
       document.getElementById('optPrefabCommon').classList.toggle('hidden', !['column', 'corner', 'wall'].includes(tool));
       document.getElementById('optWallLen').classList.toggle('hidden', tool !== 'wall');
       document.getElementById('optGate').classList.toggle('hidden', tool !== 'gate');
+      document.getElementById('optSelectMove').classList.toggle('hidden', tool !== 'select');
       clearGhost();
     }
 
@@ -1807,6 +2105,7 @@
       const pre = E.getPresetPanels(presetId, state.config);
       state.name = pre.name;
       document.getElementById('projectNameInput').value = pre.name;
+      state.selectedKeys.clear();
       state.panels.clear();
       pre.panels.forEach(p => state.panels.set(E.panelKey(p.type, p.ix, p.iy, p.iz), p));
       const np = E.normalizePath(pre.path);
@@ -1892,6 +2191,10 @@
       });
 
       const rotateAction = () => {
+        if (state.activeTool === 'select' && state.selectedKeys.size > 0) {
+          rotateSelection90(1);
+          return;
+        }
         if (state.activeTool === 'panel') {
           const order = ['VX', 'VY', 'H'];
           setPanelOrient(order[(order.indexOf(state.panelOrient) + 1) % 3]);
@@ -1901,6 +2204,37 @@
       };
       document.getElementById('btnRotateTool').addEventListener('click', rotateAction);
       document.getElementById('btnRotateGate').addEventListener('click', rotateAction);
+
+      // Narzędzie zaznaczania i przesuwania całych brył
+      document.getElementById('chkSelectSingle').addEventListener('change', e => {
+        state.selectSingleMat = e.target.checked;
+      });
+      document.getElementById('btnSelXM').addEventListener('click', () => moveSelectionBy(-1, 0, 0));
+      document.getElementById('btnSelXP').addEventListener('click', () => moveSelectionBy(1, 0, 0));
+      document.getElementById('btnSelYM').addEventListener('click', () => moveSelectionBy(0, -1, 0));
+      document.getElementById('btnSelYP').addEventListener('click', () => moveSelectionBy(0, 1, 0));
+      document.getElementById('btnSelZM').addEventListener('click', () => moveSelectionBy(0, 0, -1));
+      document.getElementById('btnSelZP').addEventListener('click', () => moveSelectionBy(0, 0, 1));
+      document.getElementById('btnSelRotate').addEventListener('click', () => rotateSelection90(1));
+      document.getElementById('btnSelDuplicate').addEventListener('click', () => duplicateSelection());
+      document.getElementById('btnSelPaint').addEventListener('click', () => {
+        const ops = [];
+        state.selectedKeys.forEach(k => {
+          const p = E.parsePanelKey(k);
+          if (p) ops.push({ action: 'paint', ...p, colorId: state.activeColor });
+        });
+        if (ops.length) applyPanelBatch(ops);
+      });
+      document.getElementById('btnSelDelete').addEventListener('click', () => {
+        const ops = [];
+        state.selectedKeys.forEach(k => {
+          const p = E.parsePanelKey(k);
+          if (p) ops.push({ action: 'remove', ...p });
+        });
+        state.selectedKeys.clear();
+        if (ops.length) applyPanelBatch(ops);
+        else refreshSelectionVisuals();
+      });
 
       document.getElementById('btnZDown').addEventListener('click', () => setZLock((state.zLock ?? 1) - 1));
       document.getElementById('btnZUp').addEventListener('click', () => setZLock((state.zLock ?? -1) + 1));
@@ -1948,6 +2282,7 @@
         if (state.historyIdx < state.history.length - 1) { state.historyIdx++; restoreHistoryAt(state.historyIdx); }
       });
       document.getElementById('btnClear').addEventListener('click', () => {
+        state.selectedKeys.clear();
         state.panels.clear();
         rebuildAllPanelMeshes();
         pushHistory();
@@ -1975,6 +2310,7 @@
             state.config = loaded.config;
             document.getElementById('projectNameInput').value = loaded.name;
             syncAllConfigInputsToDOM();
+            state.selectedKeys.clear();
             state.panels.clear();
             loaded.panels.forEach(p => state.panels.set(E.panelKey(p.type, p.ix, p.iy, p.iz), p));
             const np = E.normalizePath(loaded.path);
@@ -2208,54 +2544,166 @@
         const wasMoved = state.draggingWp.moved;
         state.draggingWp = null;
         controls.enabled = true;
+        renderer.domElement.style.cursor = '';
         if (wasMoved) {
           rebuildTestPath3D();
           pushHistory();
         }
       };
 
+      const finishStructDrag = () => {
+        if (!state.draggingStruct) return;
+        const d = state.draggingStruct;
+        state.draggingStruct = null;
+        controls.enabled = true;
+        renderer.domElement.style.cursor = '';
+        clearGhost();
+        if (d.moved && d.preview && d.preview.valid && (d.dx !== 0 || d.dy !== 0 || d.dz !== 0)) {
+          commitMovedPanels(d.preview.movedPanels, true, false);
+        } else if (d.moved && d.preview && !d.preview.valid) {
+          showToast(d.preview.reason || 'Nie można przenieść bryły w to miejsce.', 'error');
+        }
+      };
+
+      // Capture-phase pointerdown wyprzedza OrbitControls (eliminuje konflikt przy chwytaniu osi Z / punktów / brył)
       renderer.domElement.addEventListener('pointerdown', e => {
         downPos = { x: e.clientX, y: e.clientY, btn: e.button };
-        if (e.button === 0 && state.activeTool === 'path_edit') {
+        if (e.button !== 0) return;
+
+        // 1. Chwytanie gizma osi Z punktu trasy (działa we wszystkich narzędziach trasy)
+        if (['start', 'waypoint', 'finish', 'path_edit'].includes(state.activeTool)) {
+          const hitGizmo = getHitGizmoZ(e.clientX, e.clientY);
+          if (hitGizmo) {
+            const { kind, wpIndex } = hitGizmo.userData;
+            const pt = getWaypointRefPt({ kind, wpIndex });
+            if (pt) {
+              e.stopImmediatePropagation();
+              e.preventDefault();
+              const z0 = intersectVerticalZ(e.clientX, e.clientY, pt);
+              state.selectedWp = { kind, wpIndex };
+              state.draggingWp = {
+                kind,
+                wpIndex,
+                mode: 'z',
+                startPt: { ...pt },
+                curPt: { ...pt },
+                zAnchorPt: { ...pt },
+                zStartClientY: e.clientY,
+                dragOffsetZ: z0 !== null ? (pt.z - z0) : 0,
+                zActive: true,
+                moved: false,
+              };
+              controls.enabled = false;
+              renderer.domElement.style.cursor = 'ns-resize';
+              rebuildTestPath3D();
+              return;
+            }
+          }
+        }
+
+        // 2. Chwytanie punktu trasy w trybie path_edit
+        if (state.activeTool === 'path_edit') {
           const hitMesh = getHitWaypoint(e.clientX, e.clientY);
           if (hitMesh) {
             const { kind, wpIndex } = hitMesh.userData;
             const pt = getWaypointRefPt({ kind, wpIndex });
             if (pt) {
+              e.stopImmediatePropagation();
+              e.preventDefault();
+              const isZ = e.shiftKey;
+              const z0 = isZ ? intersectVerticalZ(e.clientX, e.clientY, pt) : null;
               state.selectedWp = { kind, wpIndex };
               state.draggingWp = {
                 kind,
                 wpIndex,
+                mode: isZ ? 'z' : 'xy',
                 startPt: { ...pt },
-                startClientY: e.clientY,
+                curPt: { ...pt },
+                zAnchorPt: { ...pt },
+                zStartClientY: e.clientY,
+                dragOffsetZ: z0 !== null ? (pt.z - z0) : 0,
+                zActive: isZ,
                 moved: false,
               };
               controls.enabled = false;
+              renderer.domElement.style.cursor = isZ ? 'ns-resize' : 'grabbing';
               rebuildTestPath3D();
+              return;
             }
           }
         }
-      });
+
+        // 3. Zaznaczanie / przeciąganie bryły w trybie select
+        if (state.activeTool === 'select') {
+          const hitP = getHitPanelOnly(e.clientX, e.clientY);
+          if (hitP && hitP.object.userData?.isPanel) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            const hitKey = hitP.object.userData.key;
+            const wasSelected = state.selectedKeys.has(hitKey);
+            if (!wasSelected && !e.shiftKey) {
+              state.selectedKeys = state.selectSingleMat
+                ? new Set([hitKey])
+                : E.getConnectedComponentKeys(state.panels, hitKey);
+              refreshSelectionVisuals();
+            }
+            const [ox, oy, oz] = E.threeToOt(hitP.point.x, hitP.point.y, hitP.point.z);
+            const anchorOt = { x: ox, y: oy, z: oz };
+            const z0 = intersectVerticalZ(e.clientX, e.clientY, anchorOt);
+            state.draggingStruct = {
+              hitKey,
+              wasSelected,
+              shiftClick: e.shiftKey,
+              startAnchorOt: anchorOt,
+              baseZ: oz,
+              startClientY: e.clientY,
+              startZ3d: z0,
+              dx: 0,
+              dy: 0,
+              dz: 0,
+              moved: false,
+              preview: null,
+            };
+            controls.enabled = false;
+            renderer.domElement.style.cursor = 'grabbing';
+          }
+        }
+      }, { capture: true });
+
       renderer.domElement.addEventListener('pointermove', e => {
         if (state.draggingWp) {
           const d = state.draggingWp;
           const pt = getWaypointRefPt({ kind: d.kind, wpIndex: d.wpIndex });
           if (!pt) { finishWpDrag(); return; }
-          if (e.shiftKey) {
-            const dz = (d.startClientY - e.clientY) * 0.005;
-            let newZ = Math.max(0.10, Math.min(state.config.cageH - 0.08, d.startPt.z + dz));
-            if (state.pathSnapGrid) newZ = Math.round(newZ / 0.05) * 0.05;
-            setWaypointRefPt({ kind: d.kind, wpIndex: d.wpIndex }, {
-              x: d.startPt.x,
-              y: d.startPt.y,
-              z: Number(newZ.toFixed(2)),
-            });
+
+          const useZ = d.mode === 'z' || e.shiftKey;
+          if (useZ) {
+            if (!d.zActive) {
+              d.zActive = true;
+              d.zAnchorPt = { ...pt };
+              d.zStartClientY = e.clientY;
+              const z0 = intersectVerticalZ(e.clientX, e.clientY, d.zAnchorPt);
+              d.dragOffsetZ = z0 !== null ? (pt.z - z0) : 0;
+            }
+            renderer.domElement.style.cursor = 'ns-resize';
+            const zHit = intersectVerticalZ(e.clientX, e.clientY, d.zAnchorPt);
+            let rawZ = zHit !== null
+              ? (zHit + d.dragOffsetZ)
+              : (d.zAnchorPt.z + (d.zStartClientY - e.clientY) * 0.005);
+            if (state.pathSnapGrid) rawZ = Math.round(rawZ / 0.05) * 0.05;
+            const newZ = Math.max(0.00, Math.min(state.config.cageH - 0.08, Number(rawZ.toFixed(2))));
+            const nextPt = { x: d.zAnchorPt.x, y: d.zAnchorPt.y, z: newZ };
+            setWaypointRefPt({ kind: d.kind, wpIndex: d.wpIndex }, nextPt);
+            d.curPt = nextPt;
             d.moved = true;
           } else {
-            const p = intersectHorizontalZ(e.clientX, e.clientY, d.startPt.z);
+            d.zActive = false;
+            renderer.domElement.style.cursor = 'grabbing';
+            const p = intersectHorizontalZ(e.clientX, e.clientY, d.curPt.z);
             if (p) {
-              const snapped = snapAndClampPathPt(p.x, p.y, d.startPt.z);
+              const snapped = snapAndClampPathPt(p.x, p.y, d.curPt.z);
               setWaypointRefPt({ kind: d.kind, wpIndex: d.wpIndex }, snapped);
+              d.curPt = snapped;
               d.moved = true;
             }
           }
@@ -2266,15 +2714,87 @@
           rebuildTestPath3D();
           return;
         }
+
+        if (state.draggingStruct) {
+          const d = state.draggingStruct;
+          const distPx = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+          if (!d.moved && distPx <= 4) return;
+          if (!d.moved && d.shiftClick && !d.wasSelected) {
+            const comp = state.selectSingleMat
+              ? new Set([d.hitKey])
+              : E.getConnectedComponentKeys(state.panels, d.hitKey);
+            comp.forEach(k => state.selectedKeys.add(k));
+            refreshSelectionVisuals();
+          }
+          d.moved = true;
+
+          let dx = 0, dy = 0, dz = 0;
+          if (e.shiftKey) {
+            const zNow = intersectVerticalZ(e.clientX, e.clientY, d.startAnchorOt);
+            if (zNow !== null && d.startZ3d !== null) {
+              dz = Math.round((zNow - d.startZ3d) / UNIT);
+            } else {
+              dz = Math.round(((d.startClientY - e.clientY) * 0.005) / UNIT);
+            }
+          } else {
+            const p = intersectHorizontalZ(e.clientX, e.clientY, d.baseZ);
+            if (p) {
+              dx = Math.round((p.x - d.startAnchorOt.x) / UNIT);
+              dy = Math.round((p.y - d.startAnchorOt.y) / UNIT);
+            }
+          }
+
+          d.dx = dx;
+          d.dy = dy;
+          d.dz = dz;
+          const prev = E.previewMovePanels(state.panels, state.selectedKeys, dx, dy, dz, state.config);
+          d.preview = prev;
+
+          disposeGroup(ghostGroup);
+          const gMat = prev.valid ? ghostMatOk : ghostMatBad;
+          for (const mp of prev.movedPanels) {
+            const box = E.panelBoxOt(mp, state.config);
+            const gm = new THREE.Mesh(new THREE.BoxGeometry(box.sx, box.sz, box.sy), gMat);
+            gm.position.set(...E.otToThree(box.cx, box.cy, box.cz));
+            gm.raycast = () => {};
+            ghostGroup.add(gm);
+          }
+          document.getElementById('hudHover').textContent = prev.valid
+            ? `Przesuwanie bryły: Δ=[${(dx * UNIT).toFixed(2)}, ${(dy * UNIT).toFixed(2)}, ${(dz * UNIT).toFixed(2)}] m`
+            : `Kolizja / poza strefą: ${prev.reason}`;
+          return;
+        }
+
         if (e.buttons === 0) updateGhostAt(e.clientX, e.clientY);
       });
-      window.addEventListener('pointerup', finishWpDrag);
-      window.addEventListener('pointercancel', finishWpDrag);
-      window.addEventListener('blur', finishWpDrag);
+
+      const finishAllDrags = () => {
+        finishWpDrag();
+        finishStructDrag();
+      };
+      window.addEventListener('pointerup', finishAllDrags);
+      window.addEventListener('pointercancel', finishAllDrags);
+      window.addEventListener('blur', finishAllDrags);
 
       renderer.domElement.addEventListener('pointerup', e => {
         if (state.draggingWp) {
           finishWpDrag();
+          return;
+        }
+        if (state.draggingStruct) {
+          const d = state.draggingStruct;
+          const wasMoved = d.moved;
+          finishStructDrag();
+          if (wasMoved) return;
+          // Krótkie kliknięcie z Shiftem = dodaj/odejmij bryłę z zaznaczenia
+          if (e.button === 0 && d.shiftClick) {
+            const comp = state.selectSingleMat
+              ? new Set([d.hitKey])
+              : E.getConnectedComponentKeys(state.panels, d.hitKey);
+            if (d.wasSelected) comp.forEach(k => state.selectedKeys.delete(k));
+            else comp.forEach(k => state.selectedKeys.add(k));
+            refreshSelectionVisuals();
+          }
           return;
         }
         const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
@@ -2300,6 +2820,13 @@
         }
         if (e.button !== 0) return;
 
+        if (currentPreview.mode === 'select') {
+          if (!currentPreview.hitKey && state.selectedKeys.size > 0) {
+            state.selectedKeys.clear();
+            refreshSelectionVisuals();
+          }
+          return;
+        }
         if (currentPreview.mode === 'path_edit') {
           if (!currentPreview.hitWp && state.selectedWp) {
             state.selectedWp = null;
@@ -2343,11 +2870,45 @@
         const k = e.key.toLowerCase();
         if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); document.getElementById('btnUndo').click(); return; }
         if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); document.getElementById('btnRedo').click(); return; }
+
+        if (state.activeTool === 'select' && state.selectedKeys.size > 0) {
+          if (e.key === 'ArrowLeft') { e.preventDefault(); moveSelectionBy(-1, 0, 0); return; }
+          if (e.key === 'ArrowRight') { e.preventDefault(); moveSelectionBy(1, 0, 0); return; }
+          if (e.key === 'ArrowUp') { e.preventDefault(); moveSelectionBy(0, 1, 0); return; }
+          if (e.key === 'ArrowDown') { e.preventDefault(); moveSelectionBy(0, -1, 0); return; }
+          if (k === 'q') { moveSelectionBy(0, 0, -1); return; }
+          if (k === 'e') { moveSelectionBy(0, 0, 1); return; }
+          if (k === 'r') { rotateSelection90(1); return; }
+          if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); document.getElementById('btnSelDelete').click(); return; }
+          if (k === 'escape') { state.selectedKeys.clear(); refreshSelectionVisuals(); return; }
+        }
+
+        if (state.activeTool === 'path_edit' && state.selectedWp) {
+          const pt = getWaypointRefPt(state.selectedWp);
+          if (pt && (k === 'q' || k === 'e')) {
+            const dz = k === 'q' ? -0.05 : 0.05;
+            const nextZ = Math.max(0.00, Math.min(state.config.cageH - 0.08, Number((pt.z + dz).toFixed(2))));
+            setWaypointRefPt(state.selectedWp, { x: pt.x, y: pt.y, z: nextZ });
+            rebuildTestPath3D();
+            pushHistory();
+            return;
+          }
+          if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault();
+            if (removeWaypointRef(state.selectedWp)) {
+              rebuildTestPath3D();
+              pushHistory();
+            }
+            return;
+          }
+        }
+
         if (k === '1') selectTool('panel');
         else if (k === '2') selectTool('column');
         else if (k === '3') selectTool('corner');
         else if (k === '4') selectTool('gate');
         else if (k === '5') selectTool('wall');
+        else if (k === '6' || k === 'v') selectTool('select');
         else if (k === 'x') selectTool('erase');
         else if (k === 'c') selectTool('paint');
         else if (k === 'r') rotateAction();

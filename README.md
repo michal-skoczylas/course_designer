@@ -30,10 +30,11 @@ python3 -m http.server 8090
 
 | Klawisz / Akcja | Funkcja |
 | --- | --- |
-| `1` – `5` | Narzędzia: `1` Mata, `2` Słupek, `3` Narożnik L, `4` Bramka, `5` Ścianka |
+| `1` – `6` | Narzędzia: `1` Mata, `2` Słupek, `3` Narożnik L, `4` Bramka, `5` Ścianka, `6` / `V` Zaznacz / Przesuń bryłę |
 | `X` / `C` | `X` Gumka (lub PPM na matę w trybie budowania), `C` Malowanie kolorem |
-| `R` | Obrót orientacji maty (`VX → VY → H`) lub obrót prefaba |
-| `Q` / `E` | Zmiana zablokowanego poziomu wysokości `Z` (piętro `0..8`) |
+| `R` | Obrót orientacji maty (`VX → VY → H`), obrót prefaba lub zaznaczonej bryły o `90°` |
+| `Q` / `E` | Poziom wysokości `Z` (lub `±Z` zaznaczonej bryły / punktu trasy w trybie edycji) |
+| Strzałki / `Del` | Przesuwanie zaznaczonej bryły co `30 cm` (`XY`) / usunięcie zaznaczonej bryły |
 | `Ctrl+Z` / `Ctrl+Y` | Cofnij / Ponów |
 | Prawy drag / Scroll | Obrót kamery 3D / Zoom |
 
@@ -43,7 +44,8 @@ python3 -m http.server 8090
 
 W prawym panelu w zakładce **Trasa 3D** można projektować i weryfikować trasę przelotu drona Crazyflie przez zbudowany tor przeszkód:
 
-* **Edycja ręczna i w 3D:** stawiaj punkty `Start`, `Punkt` pośredni i `Meta` na wybranej płaszczyźnie wysokości `Z` (z opcjonalnym przyciąganiem do siatki `15 cm`). Narzędzie **Przesuń** pozwala przeciągać punkty w 3D (`LPM` w poziomie, `Shift + LPM` zmiana wysokości `Z`, `PPM` usunięcie punktu), a lista punktów umożliwia precyzyjną edycję współrzędnych `X/Y/Z` i zmianę kolejności.
+* **Edycja ręczna i w 3D:** stawiaj punkty `Start`, `Punkt` pośredni i `Meta` na wybranej płaszczyźnie wysokości `Z` (z opcjonalnym przyciąganiem do siatki `15 cm`). Narzędzie **Przesuń** pozwala przeciągać punkty w 3D (`LPM` w poziomie, przeciągnięcie niebieskiej/bursztynowej strzałki gizma 3D lub `Shift + LPM` w osi `Z` aż do `0.00 m`, `Q/E` co `5 cm`, `PPM` usunięcie punktu), a lista punktów umożliwia precyzyjną edycję współrzędnych `X/Y/Z` i zmianę kolejności.
+* **Przesuwanie całych brył (`6` / `V`):** zaznacz całą połączoną bryłę (bramkę, słupek, ściankę) jednym kliknięciem (`Shift+LPM` dodaje/odejmuje bryły), przeciągaj ją w `XY` (z `Shift` w osi `Z`), obracaj o `90°` (`R`), duplikuj, maluj lub usuwaj.
 * **Automatyczne planowanie A* 3D (`Wyznacz trasę (A* 3D)`):** wyznacza bezkolizyjną trasę pomiędzy `Startem`, opcjonalnymi checkpointami użytkownika i `Metą`, uwzględniając wymiary drona (`Szer`, `Wys`) oraz zadany margines bezpieczeństwa (`Marg.`).
 * **Tryby geometrii i podgląd gestów:**
   * **Płynna 3D:** gładka krzywa Catmull-Rom 3D z weryfikacją braku ścinania narożników.

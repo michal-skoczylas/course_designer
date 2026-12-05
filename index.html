@@ -264,11 +264,12 @@
 
   <!-- PRAWY PANEL ANALITYCZNY -->
   <aside class="fixed top-16 right-2.5 bottom-12 z-20 w-80 cad-glass rounded-xl p-3 flex flex-col gap-2.5 overflow-hidden shadow-2xl">
-    <div class="grid grid-cols-4 gap-1 bg-slate-900/80 p-1 rounded-lg border border-slate-700/80 shrink-0">
-      <button data-tab="bom" class="tab-btn active py-1 rounded text-[11px] font-semibold">BOM</button>
-      <button data-tab="cage" class="tab-btn py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white">Klatka</button>
-      <button data-tab="logs" class="tab-btn py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white">Logi CSV</button>
-      <button data-tab="flight" class="tab-btn py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white">Trasa 3D</button>
+    <div class="grid grid-cols-5 gap-1 bg-slate-900/80 p-1 rounded-lg border border-slate-700/80 shrink-0">
+      <button data-tab="bom" class="tab-btn active py-1 rounded text-[10px] font-semibold">BOM</button>
+      <button data-tab="cage" class="tab-btn py-1 rounded text-[10px] font-semibold text-slate-300 hover:text-white">Klatka</button>
+      <button data-tab="logs" class="tab-btn py-1 rounded text-[10px] font-semibold text-slate-300 hover:text-white">Logi</button>
+      <button data-tab="flight" class="tab-btn py-1 rounded text-[10px] font-semibold text-slate-300 hover:text-white">Trasa</button>
+      <button data-tab="score" class="tab-btn py-1 rounded text-[10px] font-semibold text-amber-300 hover:text-white">Wynik</button>
     </div>
 
     <div class="flex-1 overflow-y-auto pr-0.5 space-y-3">
@@ -546,8 +547,105 @@
           </div>
         </div>
       </div>
+
+      <!-- ZAKŁADKA WYNIK / GAMIFIKACJA -->
+      <div id="tab-score" class="tab-pane hidden space-y-2.5 text-xs">
+        <div id="scoreEmptyState" class="bg-slate-900/80 border border-slate-800 rounded-lg p-3 text-center space-y-2">
+          <div class="text-2xl">🏆</div>
+          <p class="text-[11px] text-slate-300 leading-snug">Wczytaj log przelotu CSV oraz ustaw trasę planowaną, aby obliczyć wynik punktowy (0–1000 pkt), rangę i odznaki.</p>
+          <button id="btnScoreLoadSample" class="w-full py-1.5 px-2 bg-gradient-to-r from-amber-500/80 to-orange-500/80 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold rounded-lg text-[11px]">
+            📊 Załaduj przykładowy lot i oceń
+          </button>
+        </div>
+
+        <div id="scoreHeroCard" class="hidden bg-slate-900/85 border border-slate-700/80 rounded-xl p-2.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div id="scoreRankBadge" class="w-11 h-11 rounded-xl flex items-center justify-center text-xl font-black border-2 bg-amber-500/20 border-amber-400 text-amber-300 shadow-lg">S</div>
+              <div>
+                <div class="flex items-baseline gap-1">
+                  <span id="scoreTotalVal" class="text-xl font-black font-mono text-white">0</span>
+                  <span class="text-[10px] text-slate-400 font-mono">/ 1000 pkt</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span id="scoreRankLabel" class="text-[11px] font-semibold text-amber-300">Mistrzowski</span>
+                  <span id="scoreStars" class="text-[11px]">⭐⭐⭐</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="scoreLogName" class="text-[10px] font-mono text-slate-400 truncate border-t border-slate-800 pt-1.5"></div>
+
+          <div id="scoreBadges" class="flex flex-wrap gap-1"></div>
+
+          <div class="space-y-1.5 pt-0.5 text-[10px]">
+            <div class="space-y-0.5">
+              <div class="flex justify-between"><span class="text-slate-300">Dokładność w korytarzu</span><span id="scPrecisionVal" class="font-mono text-emerald-300">0 / 350</span></div>
+              <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="scPrecisionBar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+              <div id="scPrecisionSub" class="text-[9px] text-slate-400 font-mono"></div>
+            </div>
+
+            <div class="space-y-0.5">
+              <div class="flex justify-between"><span class="text-slate-300">Pokrycie trasy</span><span id="scCoverageVal" class="font-mono text-cyan-300">0 / 350</span></div>
+              <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="scCoverageBar" class="h-full bg-cyan-500 transition-all" style="width:0%"></div></div>
+            </div>
+
+            <div class="space-y-0.5">
+              <div class="flex justify-between"><span class="text-slate-300">Czas przelotu</span><span id="scTimeVal" class="font-mono text-violet-300">0 / 300</span></div>
+              <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="scTimeBar" class="h-full bg-violet-500 transition-all" style="width:0%"></div></div>
+              <div id="scTimeSub" class="text-[9px] text-slate-400 font-mono"></div>
+            </div>
+          </div>
+
+          <button id="btnScorePlayDual" class="w-full py-1.5 bg-gradient-to-r from-orange-600/85 to-cyan-600/85 hover:from-orange-500 hover:to-cyan-500 text-white rounded-lg font-semibold text-[11px]">
+            ▶ Odtwórz ten przelot z duchem
+          </button>
+        </div>
+
+        <div id="scoringConfigBox" class="bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Parametry punktacji</div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-slate-300">Korytarz tolerancji (R):</span>
+              <span id="scoringCorridorVal" class="font-mono text-emerald-300">15 cm</span>
+            </div>
+            <input id="scoringCorridorSlider" type="range" min="5" max="50" step="1" value="15" class="w-full" />
+          </div>
+          <label class="flex flex-col text-[10px] text-slate-400">Czas wzorcowy [s] (puste = Auto)
+            <input id="scoringTargetTimeInput" type="number" min="1" max="600" step="0.5" placeholder="Auto" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-white font-mono mt-0.5" />
+          </label>
+          <div id="scoringRefTimeHint" class="text-[10px] font-mono text-slate-400">Czas wzorcowy: --</div>
+          <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-300 pt-0.5">
+            <input id="chkShowCorridor" type="checkbox" checked class="rounded" />
+            <span>Pokaż korytarz tolerancji w 3D</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-300">
+            <input id="chkColorLogByAccuracy" type="checkbox" checked class="rounded" />
+            <span>Koloruj log wg dokładności</span>
+          </label>
+        </div>
+
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Ranking prób (Leaderboard)</div>
+          <div id="scoreLeaderboard" class="space-y-1 max-h-40 overflow-y-auto pr-0.5">
+            <p class="text-[10px] text-slate-500 italic">Brak ocenionych prób.</p>
+          </div>
+        </div>
+      </div>
     </div>
   </aside>
+
+  <!-- PŁYWAJĄCY HUD PUNKTACJI NA ŻYWO -->
+  <div id="liveScoreHud" class="fixed top-16 left-1/2 -translate-x-1/2 z-20 cad-glass rounded-full px-4 py-1.5 hidden items-center gap-3 text-xs shadow-2xl pointer-events-none">
+    <span id="liveHudScore" class="font-mono font-bold text-amber-300">🏆 0 / 1000 pkt</span>
+    <span class="text-slate-600">|</span>
+    <span id="liveHudStatus" class="font-semibold text-emerald-400">✓ Idealnie</span>
+    <span class="text-slate-600">|</span>
+    <span id="liveHudErr" class="font-mono text-slate-200">Δ 0.0 cm</span>
+    <span class="text-slate-600">|</span>
+    <span id="liveHudTime" class="font-mono text-cyan-300">0.0 / 0.0 s</span>
+  </div>
 
   <!-- DOLNY PASEK STATUSU -->
   <footer class="fixed bottom-2.5 left-2.5 right-2.5 z-20 cad-glass rounded-lg px-3 py-1.5 flex items-center justify-between text-[11px] text-slate-300">
@@ -593,6 +691,11 @@
       showHoverPlane: true,
       showStability: true,
       showDeviations: true,
+      showCorridor: true,
+      colorLogByAccuracy: true,
+      activeTab: 'bom',
+      scoring: E.normalizeScoringConfig(E.DEFAULT_SCORING),
+      scoreLogId: null,
 
       pathHeightM: 0.55,
       pathSnapGrid: true,
@@ -675,12 +778,13 @@
     const selectionGroup = new THREE.Group();
     const ghostGroup = new THREE.Group();
     const pathGroup = new THREE.Group();
+    const corridorGroup = new THREE.Group();
     const csvGroup = new THREE.Group();
     const droneGroup = new THREE.Group();
     const actualDroneGroup = new THREE.Group();
     const ghostDroneGroup = new THREE.Group();
     const dualTetherGroup = new THREE.Group();
-    scene.add(arenaGroup, panelsGroup, selectionGroup, ghostGroup, pathGroup, csvGroup, droneGroup, actualDroneGroup, ghostDroneGroup, dualTetherGroup);
+    scene.add(arenaGroup, panelsGroup, selectionGroup, ghostGroup, pathGroup, corridorGroup, csvGroup, droneGroup, actualDroneGroup, ghostDroneGroup, dualTetherGroup);
 
     function disableRaycast(obj) {
       obj.raycast = () => {};
@@ -2121,8 +2225,153 @@
         renderWaypointList(anchors);
       }
       renderCommandPlan(cmdPlan);
+      buildToleranceCorridor(poly);
       updateSimDronePose();
       recheckCsvLogs();
+    }
+
+    function buildToleranceCorridor(poly) {
+      disposeGroup(corridorGroup);
+      if (!state.showCorridor || !poly || !poly.sampled || poly.sampled.length < 2) return;
+      if (state.csvLogs.length === 0 && state.activeTab !== 'score') return;
+
+      const radM = Math.max(0.05, (state.scoring?.corridorRadiusCm || 15) / 100.0);
+      const corrMat = new THREE.MeshBasicMaterial({
+        color: 0x10b981,
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+
+      if (state.pathMode === 'axial' && poly.polyline && poly.polyline.length >= 2) {
+        const upVec = new THREE.Vector3(0, 1, 0);
+        for (let i = 0; i < poly.polyline.length - 1; i++) {
+          const a = poly.polyline[i];
+          const b = poly.polyline[i + 1];
+          const vA = new THREE.Vector3(...E.otToThree(a.x, a.y, a.z));
+          const vB = new THREE.Vector3(...E.otToThree(b.x, b.y, b.z));
+          const delta = new THREE.Vector3().subVectors(vB, vA);
+          const len = delta.length();
+          if (len < 1e-4) continue;
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(radM, radM, len, 14, 1, true), corrMat);
+          cyl.position.copy(vA).addScaledVector(delta, 0.5);
+          cyl.quaternion.setFromUnitVectors(upVec, delta.clone().normalize());
+          cyl.userData.sharedMat = true;
+          cyl.raycast = () => {};
+          corridorGroup.add(cyl);
+
+          if (i > 0) {
+            const sp = new THREE.Mesh(new THREE.SphereGeometry(radM, 14, 10), corrMat);
+            sp.position.copy(vA);
+            sp.userData.sharedMat = true;
+            sp.raycast = () => {};
+            corridorGroup.add(sp);
+          }
+        }
+      } else if (poly.controlPoints && poly.controlPoints.length >= 2) {
+        const vecs = poly.controlPoints.map(p => new THREE.Vector3(...E.otToThree(p.x, p.y, p.z)));
+        const curve = new THREE.CatmullRomCurve3(vecs, false, 'catmullrom', 0.35);
+        const tubeGeo = new THREE.TubeGeometry(curve, Math.max(32, vecs.length * 16), radM, 14, false);
+        const tube = new THREE.Mesh(tubeGeo, corrMat);
+        tube.raycast = () => {};
+        corridorGroup.add(tube);
+      }
+    }
+
+    function renderScorePanel() {
+      const hintEl = document.getElementById('scoringRefTimeHint');
+      const autoRef = state.plannedCmds && state.plannedCmds.totalTimeS > 0
+        ? Math.max(5.0, state.plannedCmds.totalTimeS)
+        : (state.plannedPoly && state.plannedPoly.cruiseDurationS > 0 ? Math.max(5.0, state.plannedPoly.cruiseDurationS) : null);
+      if (state.scoring.targetTimeS) {
+        hintEl.textContent = `Czas wzorcowy: ${state.scoring.targetTimeS.toFixed(1)} s (ręczny)`;
+      } else {
+        hintEl.textContent = autoRef ? `Czas wzorcowy: ${autoRef.toFixed(1)} s (Auto z planu)` : 'Czas wzorcowy: Auto (ustaw trasę)';
+      }
+
+      const scoredEntries = state.csvLogs.filter(x => x.score);
+      const lbEl = document.getElementById('scoreLeaderboard');
+      if (scoredEntries.length === 0) {
+        document.getElementById('scoreEmptyState').classList.remove('hidden');
+        document.getElementById('scoreHeroCard').classList.add('hidden');
+        lbEl.innerHTML = '<p class="text-[10px] text-slate-500 italic">Brak ocenionych prób.</p>';
+        return;
+      }
+
+      let activeEntry = scoredEntries.find(x => x.id === (state.scoreLogId || state.dualLogId));
+      if (!activeEntry) {
+        activeEntry = scoredEntries[0];
+        state.scoreLogId = activeEntry.id;
+      }
+
+      const sc = activeEntry.score;
+      document.getElementById('scoreEmptyState').classList.add('hidden');
+      document.getElementById('scoreHeroCard').classList.remove('hidden');
+
+      const rankStyles = {
+        S: 'bg-amber-500/25 border-amber-400 text-amber-300',
+        A: 'bg-emerald-500/25 border-emerald-400 text-emerald-300',
+        B: 'bg-cyan-500/25 border-cyan-400 text-cyan-300',
+        C: 'bg-sky-500/25 border-sky-400 text-sky-300',
+        D: 'bg-red-500/25 border-red-400 text-red-300',
+      };
+      const badgeEl = document.getElementById('scoreRankBadge');
+      badgeEl.className = `w-11 h-11 rounded-xl flex items-center justify-center text-xl font-black border-2 shadow-lg ${rankStyles[sc.rank] || rankStyles.D}`;
+      badgeEl.textContent = sc.rank;
+
+      document.getElementById('scoreTotalVal').textContent = sc.totalScore;
+      document.getElementById('scoreRankLabel').textContent = sc.rankLabel;
+      document.getElementById('scoreStars').textContent = sc.stars > 0 ? '⭐'.repeat(sc.stars) : '—';
+      document.getElementById('scoreLogName').textContent = `Lot: ${activeEntry.name}`;
+
+      const badgesEl = document.getElementById('scoreBadges');
+      badgesEl.innerHTML = '';
+      if (sc.badges.length === 0) {
+        badgesEl.innerHTML = '<span class="text-[10px] text-slate-500 italic">Brak odznak — spróbuj zmniejszyć odchyłkę</span>';
+      } else {
+        sc.badges.forEach(b => {
+          const pill = document.createElement('span');
+          pill.className = 'px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-200 font-medium';
+          pill.textContent = `${b.icon} ${b.name}`;
+          badgesEl.appendChild(pill);
+        });
+      }
+
+      document.getElementById('scPrecisionVal').textContent = `${sc.precisionScore} / 350`;
+      document.getElementById('scPrecisionBar').style.width = `${Math.round((sc.precisionScore / 350) * 100)}%`;
+      document.getElementById('scPrecisionSub').textContent = `${sc.inCorridorPct}% w korytarzu ±${sc.corridorRadiusCm}cm | RMSE ${sc.rmseCm}cm`;
+
+      document.getElementById('scCoverageVal').textContent = `${sc.coverageScore} / 350`;
+      document.getElementById('scCoverageBar').style.width = `${Math.round((sc.coverageScore / 350) * 100)}%`;
+
+      document.getElementById('scTimeVal').textContent = `${sc.timeScore} / 300`;
+      document.getElementById('scTimeBar').style.width = `${Math.round((sc.timeScore / 300) * 100)}%`;
+      document.getElementById('scTimeSub').textContent = `Czas aktywny: ${sc.activeDurationS}s / wzorzec: ${sc.refTimeS}s`;
+
+      // Leaderboard
+      const sorted = [...scoredEntries].sort((a, b) => b.score.totalScore - a.score.totalScore);
+      lbEl.innerHTML = '';
+      sorted.forEach((item, idx) => {
+        const s = item.score;
+        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+        const isAct = item.id === activeEntry.id;
+        const row = document.createElement('button');
+        row.className = `w-full flex items-center justify-between gap-1.5 px-2 py-1 rounded border text-[10px] text-left transition ${
+          isAct ? 'bg-cyan-950/50 border-cyan-500 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'
+        }`;
+        row.innerHTML = `
+          <span class="truncate"><span class="mr-1">${medal}</span>${item.name}</span>
+          <span class="font-mono font-bold shrink-0 text-amber-300">${s.rank} · ${s.totalScore}</span>
+        `;
+        row.addEventListener('click', () => {
+          state.scoreLogId = item.id;
+          state.dualLogId = item.id;
+          syncDualPlaybackSources();
+          renderScorePanel();
+        });
+        lbEl.appendChild(row);
+      });
     }
 
     function recheckCsvLogs() {
@@ -2134,23 +2383,55 @@
       if (state.csvLogs.length === 0) {
         listEl.innerHTML = '<p class="text-[11px] text-slate-500 italic">Wczytaj jeden lub kilka plików CSV z `flight_logs/`, aby porównać faktyczny przelot z trasą zaplanowaną.</p>';
         syncDualPlaybackSources();
+        renderScorePanel();
         return;
       }
 
       const plannedSampled = state.plannedPoly && state.plannedPoly.sampled.length >= 2 ? state.plannedPoly.sampled : null;
+      const pathObj = getCurrentPathObj();
 
       listEl.innerHTML = '';
       state.csvLogs.forEach(entry => {
         entry.eval = E.evaluateTrajectoryAgainstPanels(entry.data.points, state.panels, state.config);
         entry.cmp = plannedSampled ? E.compareTrajectoryToPlan(entry.data.points, plannedSampled) : null;
+        entry.score = plannedSampled
+          ? E.scoreFlightAgainstPlan(entry.data.points, pathObj, state.plannedPoly, state.panels, state.config, state.scoring, { trimIdle: state.dualTrimIdle })
+          : null;
 
         if (entry.visible) {
-          const pts3 = entry.data.points.map(p => new THREE.Vector3(...E.otToThree(p.x, p.y, p.z)));
-          const lineGeo = new THREE.BufferGeometry().setFromPoints(pts3);
-          const lineMat = new THREE.LineBasicMaterial({ color: entry.color });
-          const line = new THREE.Line(lineGeo, lineMat);
-          line.raycast = () => {};
-          csvGroup.add(line);
+          if (state.colorLogByAccuracy && entry.score && entry.score.activeLog && entry.score.activeLog.points.length >= 2) {
+            const actPts = entry.score.activeLog.points;
+            const statuses = entry.score.sampleStatuses;
+            const posArr = new Float32Array(actPts.length * 3);
+            const colArr = new Float32Array(actPts.length * 3);
+            const cPerf = new THREE.Color(0x22c55e);
+            const cMarg = new THREE.Color(0x38bdf8);
+            const cOut = new THREE.Color(0xf43f5e);
+            for (let i = 0; i < actPts.length; i++) {
+              const [tx, ty, tz] = E.otToThree(actPts[i].x, actPts[i].y, actPts[i].z);
+              posArr[i * 3] = tx;
+              posArr[i * 3 + 1] = ty;
+              posArr[i * 3 + 2] = tz;
+              const c = statuses[i] === 'perfect' ? cPerf : (statuses[i] === 'margin' ? cMarg : cOut);
+              colArr[i * 3] = c.r;
+              colArr[i * 3 + 1] = c.g;
+              colArr[i * 3 + 2] = c.b;
+            }
+            const lineGeo = new THREE.BufferGeometry();
+            lineGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+            lineGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+            const lineMat = new THREE.LineBasicMaterial({ vertexColors: true });
+            const line = new THREE.Line(lineGeo, lineMat);
+            line.raycast = () => {};
+            csvGroup.add(line);
+          } else {
+            const pts3 = entry.data.points.map(p => new THREE.Vector3(...E.otToThree(p.x, p.y, p.z)));
+            const lineGeo = new THREE.BufferGeometry().setFromPoints(pts3);
+            const lineMat = new THREE.LineBasicMaterial({ color: entry.color });
+            const line = new THREE.Line(lineGeo, lineMat);
+            line.raycast = () => {};
+            csvGroup.add(line);
+          }
 
           if (state.showDeviations && entry.cmp && entry.cmp.maxErrorPair) {
             const pair = entry.cmp.maxErrorPair;
@@ -2182,9 +2463,10 @@
         }
 
         const cmpHtml = entry.cmp
-          ? `<div class="flex justify-between text-[10px] text-fuchsia-300 font-mono bg-fuchsia-950/30 border border-fuchsia-800/40 rounded px-1.5 py-0.5">
+          ? `<div class="flex justify-between items-center text-[10px] text-fuchsia-300 font-mono bg-fuchsia-950/30 border border-fuchsia-800/40 rounded px-1.5 py-0.5">
                <span>RMSE: ${entry.cmp.rmseCm.toFixed(1)} cm</span>
-               <span>Maks. odch.: ${entry.cmp.maxErrorCm.toFixed(1)} cm</span>
+               <span>Maks: ${entry.cmp.maxErrorCm.toFixed(1)} cm</span>
+               ${entry.score ? `<span class="text-amber-300 font-bold">${entry.score.rank} · ${entry.score.totalScore} pkt</span>` : ''}
              </div>`
           : '';
 
@@ -2239,6 +2521,7 @@
       });
 
       syncDualPlaybackSources();
+      renderScorePanel();
     }
 
     function stopDualPlayback() {
@@ -2305,9 +2588,12 @@
       const cmdEl = document.getElementById('dualCmdVal');
       const slider = document.getElementById('dualProgressSlider');
 
+      const hudEl = document.getElementById('liveScoreHud');
       if (!log || log.points.length < 2) {
         actualDroneGroup.visible = false;
         ghostDroneGroup.visible = false;
+        hudEl.classList.add('hidden');
+        hudEl.classList.remove('flex');
         timeEl.textContent = '0.0 / 0.0 s';
         errEl.textContent = 'Odchyłka 3D: --';
         errEl.className = 'text-slate-400';
@@ -2328,6 +2614,8 @@
       if (!showDrones) {
         actualDroneGroup.visible = false;
         ghostDroneGroup.visible = false;
+        hudEl.classList.add('hidden');
+        hudEl.classList.remove('flex');
         errEl.textContent = 'Odchyłka 3D: --';
         errEl.className = 'text-slate-400';
         return;
@@ -2380,6 +2668,32 @@
       errEl.className = errCm < 10
         ? 'text-emerald-400 font-semibold'
         : (errCm < 20 ? 'text-amber-400 font-semibold' : 'text-fuchsia-400 font-semibold');
+
+      const activeEntry = state.csvLogs.find(x => x.id === state.dualLogId);
+      if (activeEntry && activeEntry.score) {
+        const sc = activeEntry.score;
+        const radCm = sc.corridorRadiusCm;
+        const progScore = Math.round(sc.totalScore * Math.min(1, actPose.tRel / dur));
+        hudEl.classList.remove('hidden');
+        hudEl.classList.add('flex');
+        document.getElementById('liveHudScore').textContent = `🏆 ${progScore} / ${sc.totalScore} pkt (${sc.rank})`;
+        const stEl = document.getElementById('liveHudStatus');
+        if (errCm <= radCm * 0.5) {
+          stEl.textContent = '✓ Idealnie';
+          stEl.className = 'font-semibold text-emerald-400';
+        } else if (errCm <= radCm) {
+          stEl.textContent = '● W korytarzu';
+          stEl.className = 'font-semibold text-cyan-300';
+        } else {
+          stEl.textContent = '✕ Poza korytarzem';
+          stEl.className = 'font-semibold text-rose-400';
+        }
+        document.getElementById('liveHudErr').textContent = `Δ ${errCm.toFixed(1)} cm`;
+        document.getElementById('liveHudTime').textContent = `${actPose.tRel.toFixed(1)} / ${dur.toFixed(1)} s`;
+      } else {
+        hudEl.classList.add('hidden');
+        hudEl.classList.remove('flex');
+      }
 
       if (state.dualShowTether) {
         const vA = new THREE.Vector3(...act3);
@@ -2505,8 +2819,10 @@
 
       // Zakładki prawego panelu
       document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+        state.activeTab = b.dataset.tab;
         document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x === b));
         document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${b.dataset.tab}`));
+        buildToleranceCorridor(state.plannedPoly);
       }));
 
       document.getElementById('presetSelect').addEventListener('change', e => {
@@ -2630,7 +2946,7 @@
 
       // Zapis / Wczytanie JSON
       document.getElementById('btnSaveJson').addEventListener('click', () => {
-        const obj = E.serializeProject(state.name, state.config, state.panels, getCurrentPathObj());
+        const obj = E.serializeProject(state.name, state.config, state.panels, getCurrentPathObj(), state.scoring);
         const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -2648,6 +2964,10 @@
             const loaded = E.deserializeProject(JSON.parse(String(r.result)));
             state.name = loaded.name;
             state.config = loaded.config;
+            state.scoring = E.normalizeScoringConfig(loaded.scoring);
+            document.getElementById('scoringCorridorSlider').value = state.scoring.corridorRadiusCm;
+            document.getElementById('scoringCorridorVal').textContent = `${state.scoring.corridorRadiusCm} cm`;
+            document.getElementById('scoringTargetTimeInput').value = state.scoring.targetTimeS || '';
             document.getElementById('projectNameInput').value = loaded.name;
             syncAllConfigInputsToDOM();
             state.selectedKeys.clear();
@@ -2716,10 +3036,46 @@
 
       document.getElementById('dualLogSelect').addEventListener('change', e => {
         state.dualLogId = e.target.value || null;
+        state.scoreLogId = state.dualLogId;
         state.dualPlaying = false;
         state.dualTimeS = 0;
         document.getElementById('btnDualPlay').textContent = '▶ Odtwórz oba';
         syncDualPlaybackSources();
+        renderScorePanel();
+      });
+
+      // Gamifikacja i parametry punktacji
+      document.getElementById('scoringCorridorSlider').addEventListener('input', e => {
+        state.scoring.corridorRadiusCm = parseInt(e.target.value, 10) || 15;
+        document.getElementById('scoringCorridorVal').textContent = `${state.scoring.corridorRadiusCm} cm`;
+        buildToleranceCorridor(state.plannedPoly);
+        recheckCsvLogs();
+      });
+      document.getElementById('scoringTargetTimeInput').addEventListener('input', e => {
+        const v = e.target.value.trim();
+        const num = parseFloat(v);
+        state.scoring.targetTimeS = (v !== '' && Number.isFinite(num) && num > 0) ? Math.max(1, Math.min(600, num)) : null;
+        recheckCsvLogs();
+      });
+      document.getElementById('chkShowCorridor').addEventListener('change', e => {
+        state.showCorridor = e.target.checked;
+        buildToleranceCorridor(state.plannedPoly);
+      });
+      document.getElementById('chkColorLogByAccuracy').addEventListener('change', e => {
+        state.colorLogByAccuracy = e.target.checked;
+        recheckCsvLogs();
+      });
+      document.getElementById('btnScoreLoadSample').addEventListener('click', () => {
+        document.getElementById('btnLoadSampleFlight').click();
+      });
+      document.getElementById('btnScorePlayDual').addEventListener('click', () => {
+        if (state.scoreLogId) {
+          state.dualLogId = state.scoreLogId;
+          syncDualPlaybackSources();
+        }
+        if (!state.dualPlaying) {
+          document.getElementById('btnDualPlay').click();
+        }
       });
       document.getElementById('dualSyncSelect').addEventListener('change', e => {
         state.dualSyncMode = e.target.value;
@@ -2748,7 +3104,7 @@
           document.getElementById('btnSimFlight').textContent = '▶ Symuluj';
         }
         state.dualPlaying = !state.dualPlaying;
-        if (state.dualPlaying && state.dualTimeS === 0) {
+        if (state.dualPlaying && (state.dualTimeS <= 0 || state.dualTimeS >= state.dualActiveLog.durationS - 1e-3)) {
           state.dualTimeS = 0.001;
         }
         document.getElementById('btnDualPlay').textContent = state.dualPlaying ? '⏸ Pauza' : '▶ Odtwórz oba';
@@ -2786,6 +3142,7 @@
             state.csvLogs.push(entry);
           }
           state.dualLogId = entry.id;
+          state.scoreLogId = entry.id;
           state.dualTimeS = 0;
           state.dualPlaying = false;
           document.getElementById('btnDualPlay').textContent = '▶ Odtwórz oba';
@@ -2957,6 +3314,9 @@
           stopDualPlayback();
         }
         state.simPlaying = !state.simPlaying;
+        if (state.simPlaying && state.simDistM >= state.plannedPoly.lengthM - 1e-4) {
+          state.simDistM = 0;
+        }
         droneGroup.visible = true;
         document.getElementById('btnSimFlight').textContent = state.simPlaying ? '⏸ Pauza' : '▶ Symuluj';
         updateSimDronePose();
@@ -3375,13 +3735,22 @@
       controls.update();
 
       if (state.simPlaying && state.plannedPoly && state.plannedPoly.lengthM > 0) {
-        state.simDistM = (state.simDistM + dt * state.pathSpeedMs * state.simSpeedMult) % state.plannedPoly.lengthM;
+        state.simDistM += dt * state.pathSpeedMs * state.simSpeedMult;
+        if (state.simDistM >= state.plannedPoly.lengthM) {
+          state.simDistM = state.plannedPoly.lengthM;
+          state.simPlaying = false;
+          document.getElementById('btnSimFlight').textContent = '▶ Symuluj';
+        }
         updateSimDronePose();
       }
 
       if (state.dualPlaying && state.dualActiveLog && state.dualActiveLog.durationS > 0) {
-        state.dualTimeS = (state.dualTimeS + dt * state.dualSpeedMult) % state.dualActiveLog.durationS;
-        if (state.dualTimeS < 1e-4) state.dualTimeS = 0.001;
+        state.dualTimeS += dt * state.dualSpeedMult;
+        if (state.dualTimeS >= state.dualActiveLog.durationS) {
+          state.dualTimeS = state.dualActiveLog.durationS;
+          state.dualPlaying = false;
+          document.getElementById('btnDualPlay').textContent = '▶ Odtwórz oba';
+        }
         updateDualPlaybackPose();
       }
 

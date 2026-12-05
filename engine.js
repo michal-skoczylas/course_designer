@@ -80,6 +80,24 @@
     autoPlanned: false,
   };
 
+  const DEFAULT_SCORING = {
+    corridorRadiusCm: 15,
+    targetTimeS: null,
+  };
+
+  function normalizeScoringConfig(sc) {
+    const s = sc && typeof sc === 'object' ? sc : {};
+    const rad = Number(s.corridorRadiusCm);
+    const corridorRadiusCm = Number.isFinite(rad)
+      ? Math.max(5, Math.min(50, Math.round(rad)))
+      : DEFAULT_SCORING.corridorRadiusCm;
+    const rawT = s.targetTimeS === null || s.targetTimeS === '' || s.targetTimeS === undefined ? NaN : Number(s.targetTimeS);
+    const targetTimeS = Number.isFinite(rawT) && rawT > 0
+      ? Math.max(1, Math.min(600, Number(rawT.toFixed(1))))
+      : null;
+    return { corridorRadiusCm, targetTimeS };
+  }
+
   function normalizeConfig(cfg) {
     const c = Object.assign({}, DEFAULT_CONFIG, cfg || {});
     c.cageW = Math.max(1.2, Number(c.cageW) || DEFAULT_CONFIG.cageW);
@@ -979,6 +997,154 @@
       }
     }
     return best;
+  }
+
+  function scoreFlightAgainstPlan(actualPointsOt, pathObj, plannedPoly, panelsMap, cfg, scoringCfg, opts) {
+    if (!actualPointsOt || actualPointsOt.length < 2 || !plannedPoly || !plannedPoly.sampled || plannedPoly.sampled.length < 2) {
+      return null;
+    }
+
+    const c = normalizeConfig(cfg);
+    const sc = normalizeScoringConfig(scoringCfg);
+    const trimIdle = !opts || opts.trimIdle !== false;
+    const activeLog = getActiveFlightWindow(actualPointsOt, trimIdle);
+    if (!activeLog || activeLog.points.length < 2) return null;
+
+    const plannedPts = plannedPoly.sampled;
+    const actPts = activeLog.points;
+    const R = sc.corridorRadiusCm / 100.0;
+
+    let sumCredit = 0;
+    let sumSqErr = 0;
+    let sumSqZ = 0;
+    let maxErrorM = 0;
+    let inCorridorCount = 0;
+    let perfectCount = 0;
+
+    const sampleErrorsCm = new Array(actPts.length);
+    const sampleStatuses = new Array(actPts.length);
+    const sampleCredits = new Array(actPts.length);
+
+    for (let i = 0; i < actPts.length; i++) {
+      const p = actPts[i];
+      const proj = projectPointOntoPolyline(p, plannedPts);
+      const d = proj ? proj.dist : 0;
+      const dz = proj ? Math.abs(p.z - proj.z) : 0;
+
+      sumSqErr += d * d;
+      sumSqZ += dz * dz;
+      if (d > maxErrorM) maxErrorM = d;
+
+      let status = 'outside';
+      let credit = 0;
+      if (d <= R * 0.5) {
+        status = 'perfect';
+        credit = 1.0;
+        perfectCount++;
+        inCorridorCount++;
+      } else if (d <= R) {
+        status = 'margin';
+        credit = 1.0 - 0.5 * ((d - R * 0.5) / (R * 0.5));
+        inCorridorCount++;
+      } else if (d <= R * 2.5) {
+        status = 'outside';
+        credit = 0.5 * (1.0 - (d - R) / (R * 1.5));
+      }
+
+      sampleErrorsCm[i] = Number((d * 100.0).toFixed(1));
+      sampleStatuses[i] = status;
+      sampleCredits[i] = credit;
+      sumCredit += credit;
+    }
+
+    const n = actPts.length;
+    const avgCredit = sumCredit / n;
+    const precisionScore = Math.round(350 * avgCredit);
+    const inCorridorPct = Number(((inCorridorCount / n) * 100.0).toFixed(1));
+    const perfectPct = Number(((perfectCount / n) * 100.0).toFixed(1));
+    const rmseCm = Number((Math.sqrt(sumSqErr / n) * 100.0).toFixed(1));
+    const zRmseCm = Number((Math.sqrt(sumSqZ / n) * 100.0).toFixed(1));
+    const maxErrorCm = Number((maxErrorM * 100.0).toFixed(1));
+
+    // Pokrycie trasy planowanej (zapobiega oszukaniu wyniku przez zawis na starcie)
+    let sumPlannedCov = 0;
+    for (let j = 0; j < plannedPts.length; j++) {
+      const q = plannedPts[j];
+      let minD = Infinity;
+      for (let i = 0; i < actPts.length - 1; i++) {
+        const res = _closestPointOnSeg3D(q, actPts[i], actPts[i + 1]);
+        if (res.dist < minD) minD = res.dist;
+      }
+      let cov = 0;
+      if (minD <= R) cov = 1.0;
+      else if (minD <= R * 1.5) cov = 1.0 - (minD - R) / (R * 0.5);
+      sumPlannedCov += cov;
+    }
+    const coverageRatio = sumPlannedCov / plannedPts.length;
+    const coveragePct = Number((coverageRatio * 100.0).toFixed(1));
+    const coverageScore = Math.round(350 * coverageRatio);
+
+    // Czas przelotu (ważony pokryciem)
+    const cmdPlan = buildGestureCommandPlan(pathObj, plannedPoly, c);
+    const refTimeS = sc.targetTimeS
+      ? sc.targetTimeS
+      : Math.max(5.0, cmdPlan.totalTimeS || plannedPoly.cruiseDurationS || 10.0);
+    const activeDurationS = Math.max(0.1, activeLog.durationS);
+    const timeEfficiency = activeDurationS <= refTimeS ? 1.0 : Math.pow(refTimeS / activeDurationS, 0.85);
+    const timeScore = Math.round(300 * timeEfficiency * coverageRatio);
+
+    const totalScore = Math.max(0, Math.min(1000, precisionScore + coverageScore + timeScore));
+
+    let rank = 'D';
+    let rankLabel = 'Do poprawy';
+    let stars = 0;
+    if (totalScore >= 900) {
+      rank = 'S'; rankLabel = 'Mistrzowski'; stars = 3;
+    } else if (totalScore >= 780) {
+      rank = 'A'; rankLabel = 'Świetny'; stars = 3;
+    } else if (totalScore >= 640) {
+      rank = 'B'; rankLabel = 'Dobry'; stars = 2;
+    } else if (totalScore >= 480) {
+      rank = 'C'; rankLabel = 'Zaliczony'; stars = 1;
+    }
+
+    const badges = [];
+    if (inCorridorPct >= 85 || rmseCm <= sc.corridorRadiusCm * 0.65) {
+      badges.push({ id: 'sniper', icon: '🎯', name: 'Snajper' });
+    }
+    if (coveragePct >= 90) {
+      badges.push({ id: 'full', icon: '🏁', name: 'Pełna trasa' });
+    }
+    if (activeDurationS <= refTimeS && coveragePct >= 80) {
+      badges.push({ id: 'fast', icon: '⚡', name: 'Błyskawica' });
+    }
+    if (zRmseCm <= 8.0 && coveragePct >= 60) {
+      badges.push({ id: 'stable_z', icon: '🧘', name: 'Stabilny Z' });
+    }
+
+    return {
+      totalScore,
+      rank,
+      rankLabel,
+      stars,
+      badges,
+      precisionScore,
+      coverageScore,
+      timeScore,
+      inCorridorPct,
+      perfectPct,
+      coveragePct,
+      rmseCm,
+      zRmseCm,
+      maxErrorCm,
+      activeDurationS: Number(activeDurationS.toFixed(1)),
+      refTimeS: Number(refTimeS.toFixed(1)),
+      corridorRadiusCm: sc.corridorRadiusCm,
+      activeLog,
+      sampleErrorsCm,
+      sampleStatuses,
+      sampleCredits,
+    };
   }
 
   // =========================================================================
@@ -2365,7 +2531,7 @@
   // SERIALIZACJA PROJEKTU (.JSON) I PRESETY
   // =========================================================================
 
-  function serializeProject(projectName, cfg, panelsMap, pathData) {
+  function serializeProject(projectName, cfg, panelsMap, pathData, scoringCfg) {
     const c = normalizeConfig(cfg);
     const panels = [];
     panelsMap.forEach(p => {
@@ -2379,6 +2545,7 @@
       config: c,
       panels,
       path: normalizePath(pathData),
+      scoring: normalizeScoringConfig(scoringCfg),
     };
   }
 
@@ -2406,6 +2573,7 @@
       config: cfg,
       panels,
       path: normalizePath(obj.path),
+      scoring: normalizeScoringConfig(obj.scoring),
     };
   }
 
@@ -2492,8 +2660,10 @@
     CMD_TO_GESTURE,
     HEADING_BASIS,
     DEFAULT_PATH,
+    DEFAULT_SCORING,
     normalizeConfig,
     normalizePath,
+    normalizeScoringConfig,
     getOrderedAnchors,
     otToThree,
     threeToOt,
@@ -2529,6 +2699,7 @@
     sampleFlightLogAtTime,
     samplePlannedAtDist,
     projectPointOntoPolyline,
+    scoreFlightAgainstPlan,
     parseFlightCsv,
     exportSTEP,
     serializeProject,

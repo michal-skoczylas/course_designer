@@ -654,6 +654,333 @@
     };
   }
 
+  function _closestPointOnSeg3D(p, a, b) {
+    const abx = b.x - a.x;
+    const aby = b.y - a.y;
+    const abz = b.z - a.z;
+    const lenSq = abx * abx + aby * aby + abz * abz;
+    if (lenSq < 1e-12) {
+      return { x: a.x, y: a.y, z: a.z, dist: Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z) };
+    }
+    let t = ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / lenSq;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    const cx = a.x + abx * t;
+    const cy = a.y + aby * t;
+    const cz = a.z + abz * t;
+    return { x: cx, y: cy, z: cz, dist: Math.hypot(p.x - cx, p.y - cy, p.z - cz) };
+  }
+
+  function compareTrajectoryToPlan(actualPointsOt, plannedSampledOt) {
+    if (!actualPointsOt || actualPointsOt.length < 2 || !plannedSampledOt || plannedSampledOt.length < 2) {
+      return null;
+    }
+
+    let sumDist = 0;
+    let sumSq = 0;
+    let maxDist = -1;
+    let maxErrorPair = null;
+
+    for (let i = 0; i < actualPointsOt.length; i++) {
+      const p = actualPointsOt[i];
+      let bestDist = Infinity;
+      let bestProj = null;
+
+      for (let j = 0; j < plannedSampledOt.length - 1; j++) {
+        const res = _closestPointOnSeg3D(p, plannedSampledOt[j], plannedSampledOt[j + 1]);
+        if (res.dist < bestDist) {
+          bestDist = res.dist;
+          bestProj = res;
+        }
+      }
+
+      sumDist += bestDist;
+      sumSq += bestDist * bestDist;
+      if (bestDist > maxDist) {
+        maxDist = bestDist;
+        maxErrorPair = {
+          actual: { x: p.x, y: p.y, z: p.z },
+          planned: { x: bestProj.x, y: bestProj.y, z: bestProj.z },
+        };
+      }
+    }
+
+    const n = actualPointsOt.length;
+    return {
+      sampleCount: n,
+      meanErrorCm: Number(((sumDist / n) * 100.0).toFixed(1)),
+      rmseCm: Number((Math.sqrt(sumSq / n) * 100.0).toFixed(1)),
+      maxErrorCm: Number((maxDist * 100.0).toFixed(1)),
+      maxErrorPair,
+    };
+  }
+
+  function _rdp3D(pts, eps) {
+    if (pts.length <= 2) return pts.slice();
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    let maxDist = -1;
+    let maxIdx = 0;
+
+    for (let i = 1; i < pts.length - 1; i++) {
+      const d = _closestPointOnSeg3D(pts[i], first, last).dist;
+      if (d > maxDist) {
+        maxDist = d;
+        maxIdx = i;
+      }
+    }
+
+    if (maxDist > eps) {
+      const left = _rdp3D(pts.slice(0, maxIdx + 1), eps);
+      const right = _rdp3D(pts.slice(maxIdx), eps);
+      return left.slice(0, -1).concat(right);
+    }
+    return [first, last];
+  }
+
+  function extractSimplifiedPlanFromLog(pointsOt, toleranceM = 0.14) {
+    if (!pointsOt || pointsOt.length < 2) {
+      return { start: null, waypoints: [], finish: null };
+    }
+    const airborne = pointsOt.filter(p => p.z >= 0.15);
+    const src = airborne.length >= 2 ? airborne : pointsOt;
+    let simplified = _rdp3D(src, Math.max(0.05, Number(toleranceM) || 0.14));
+
+    if (simplified.length > 9) {
+      const capped = [simplified[0]];
+      const step = (simplified.length - 1) / 8;
+      for (let k = 1; k < 8; k++) {
+        capped.push(simplified[Math.round(k * step)]);
+      }
+      capped.push(simplified[simplified.length - 1]);
+      simplified = capped;
+    }
+
+    const roundPt = (p, withAuto) => {
+      const out = {
+        x: Number(p.x.toFixed(2)),
+        y: Number(p.y.toFixed(2)),
+        z: Number(Math.max(0.0, p.z).toFixed(2)),
+      };
+      if (withAuto) out.auto = false;
+      return out;
+    };
+
+    return {
+      start: roundPt(simplified[0], false),
+      waypoints: simplified.slice(1, -1).map(p => roundPt(p, true)),
+      finish: roundPt(simplified[simplified.length - 1], false),
+    };
+  }
+
+  function getActiveFlightWindow(pointsOt, trimIdle = true) {
+    if (!pointsOt || pointsOt.length < 2) return null;
+
+    let startIdx = 0;
+    let endIdx = pointsOt.length - 1;
+
+    if (trimIdle) {
+      const isActive = p =>
+        (p.cmd && p.cmd !== 'none' && p.cmd !== 'idle') || (Number.isFinite(p.z) && p.z >= 0.12);
+      let first = -1;
+      let last = -1;
+      for (let i = 0; i < pointsOt.length; i++) {
+        if (isActive(pointsOt[i])) {
+          if (first === -1) first = i;
+          last = i;
+        }
+      }
+      if (first !== -1 && last - first >= 1) {
+        startIdx = first;
+        endIdx = last;
+      }
+    }
+
+    const tStart = Number(pointsOt[startIdx].t) || 0;
+    const points = [];
+    let cumS = 0;
+
+    for (let i = startIdx; i <= endIdx; i++) {
+      const p = pointsOt[i];
+      const tRel = Math.max(0, (Number(p.t) || 0) - tStart);
+      if (points.length > 0) {
+        const prev = points[points.length - 1];
+        cumS += Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z);
+      }
+      points.push({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        t: Number(p.t) || 0,
+        tRel,
+        s: cumS,
+        cmd: p.cmd || 'none',
+        state: p.state || '',
+      });
+    }
+
+    const tEnd = points[points.length - 1].t;
+    const durationS = Math.max(0, points[points.length - 1].tRel);
+    return {
+      startIdx,
+      endIdx,
+      tStart,
+      tEnd,
+      durationS,
+      totalDistM: cumS,
+      points,
+    };
+  }
+
+  function sampleFlightLogAtTime(activeLog, tRel) {
+    if (!activeLog || !activeLog.points || activeLog.points.length === 0) return null;
+    const pts = activeLog.points;
+    if (pts.length === 1) {
+      const p = pts[0];
+      return { x: p.x, y: p.y, z: p.z, s: 0, tRel: 0, tx: 0, ty: 1, tz: 0, cmd: p.cmd, state: p.state };
+    }
+
+    const t = Math.max(0, Math.min(activeLog.durationS || 0, Number(tRel) || 0));
+    let lo = 0;
+    let hi = pts.length - 1;
+    while (lo < hi - 1) {
+      const mid = (lo + hi) >> 1;
+      if (pts[mid].tRel <= t) lo = mid;
+      else hi = mid;
+    }
+
+    const a = pts[lo];
+    const b = pts[Math.min(pts.length - 1, lo + 1)];
+    const dt = b.tRel - a.tRel;
+    const alpha = dt > 1e-6 ? Math.max(0, Math.min(1, (t - a.tRel) / dt)) : 0;
+
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
+    let dz = b.z - a.z;
+    let segLen = Math.hypot(dx, dy, dz);
+    if (segLen < 1e-4) {
+      const look = pts[Math.min(pts.length - 1, lo + 3)];
+      const lx = look.x - a.x;
+      const ly = look.y - a.y;
+      const lz = look.z - a.z;
+      const lLen = Math.hypot(lx, ly, lz);
+      if (lLen >= 1e-4) {
+        dx = lx; dy = ly; dz = lz; segLen = lLen;
+      }
+    }
+    const tx = segLen > 1e-6 ? dx / segLen : 0;
+    const ty = segLen > 1e-6 ? dy / segLen : 1;
+    const tz = segLen > 1e-6 ? dz / segLen : 0;
+
+    return {
+      x: a.x + (b.x - a.x) * alpha,
+      y: a.y + (b.y - a.y) * alpha,
+      z: a.z + (b.z - a.z) * alpha,
+      s: a.s + (b.s - a.s) * alpha,
+      tRel: t,
+      tx,
+      ty,
+      tz,
+      cmd: alpha < 0.5 ? a.cmd : b.cmd,
+      state: alpha < 0.5 ? a.state : b.state,
+    };
+  }
+
+  function samplePlannedAtDist(sampledPlanned, distM) {
+    if (!sampledPlanned || sampledPlanned.length === 0) return null;
+    if (sampledPlanned.length === 1) {
+      const p = sampledPlanned[0];
+      return { x: p.x, y: p.y, z: p.z, s: 0, tx: 0, ty: 1, tz: 0 };
+    }
+
+    const total = Number.isFinite(sampledPlanned[sampledPlanned.length - 1].s)
+      ? sampledPlanned[sampledPlanned.length - 1].s
+      : 0;
+    const targetS = Math.max(0, Math.min(total, Number(distM) || 0));
+
+    let lo = 0;
+    let hi = sampledPlanned.length - 1;
+    while (lo < hi - 1) {
+      const mid = (lo + hi) >> 1;
+      if ((sampledPlanned[mid].s || 0) <= targetS) lo = mid;
+      else hi = mid;
+    }
+
+    const a = sampledPlanned[lo];
+    const b = sampledPlanned[Math.min(sampledPlanned.length - 1, lo + 1)];
+    const ds = (b.s || 0) - (a.s || 0);
+    const alpha = ds > 1e-6 ? Math.max(0, Math.min(1, (targetS - (a.s || 0)) / ds)) : 0;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dy, dz);
+
+    return {
+      x: a.x + dx * alpha,
+      y: a.y + dy * alpha,
+      z: a.z + dz * alpha,
+      s: targetS,
+      tx: len > 1e-6 ? dx / len : 0,
+      ty: len > 1e-6 ? dy / len : 1,
+      tz: len > 1e-6 ? dz / len : 0,
+    };
+  }
+
+  function projectPointOntoPolyline(pt, sampledPlanned) {
+    if (!pt || !sampledPlanned || sampledPlanned.length === 0) return null;
+    if (sampledPlanned.length === 1) {
+      const p = sampledPlanned[0];
+      return {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        s: 0,
+        dist: Math.hypot(pt.x - p.x, pt.y - p.y, pt.z - p.z),
+        tx: 0,
+        ty: 1,
+        tz: 0,
+      };
+    }
+
+    let bestDist = Infinity;
+    let best = null;
+    for (let i = 0; i < sampledPlanned.length - 1; i++) {
+      const a = sampledPlanned[i];
+      const b = sampledPlanned[i + 1];
+      const abx = b.x - a.x;
+      const aby = b.y - a.y;
+      const abz = b.z - a.z;
+      const lenSq = abx * abx + aby * aby + abz * abz;
+      let t = 0;
+      if (lenSq >= 1e-12) {
+        t = ((pt.x - a.x) * abx + (pt.y - a.y) * aby + (pt.z - a.z) * abz) / lenSq;
+        if (t < 0) t = 0;
+        else if (t > 1) t = 1;
+      }
+      const cx = a.x + abx * t;
+      const cy = a.y + aby * t;
+      const cz = a.z + abz * t;
+      const dist = Math.hypot(pt.x - cx, pt.y - cy, pt.z - cz);
+      if (dist < bestDist) {
+        bestDist = dist;
+        const len = Math.sqrt(lenSq);
+        const sa = a.s || 0;
+        const sb = b.s || sa;
+        best = {
+          x: cx,
+          y: cy,
+          z: cz,
+          s: sa + (sb - sa) * t,
+          dist,
+          tx: len > 1e-6 ? abx / len : 0,
+          ty: len > 1e-6 ? aby / len : 1,
+          tz: len > 1e-6 ? abz / len : 0,
+        };
+      }
+    }
+    return best;
+  }
+
   // =========================================================================
   // EKSPORT STEP AP214 (Z-up, milimetry)
   // =========================================================================
@@ -2196,6 +2523,12 @@
     buildGestureCommandPlan,
     planPathAStar3D,
     evaluateTrajectoryAgainstPanels,
+    compareTrajectoryToPlan,
+    extractSimplifiedPlanFromLog,
+    getActiveFlightWindow,
+    sampleFlightLogAtTime,
+    samplePlannedAtDist,
+    projectPointOntoPolyline,
     parseFlightCsv,
     exportSTEP,
     serializeProject,

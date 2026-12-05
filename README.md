@@ -51,6 +51,7 @@ W prawym panelu w zakładce **Trasa 3D** można projektować i weryfikować tras
   * **Płynna 3D:** gładka krzywa Catmull-Rom 3D z weryfikacją braku ścinania narożników.
   * **Osiowa (Gesty):** odcinki wzdłuż osi `X/Y/Z` klatki OptiTrack z automatycznym wyliczeniem sekwencji komend lotu i gestów Crazyflie (`takeoff`, `forward`, `back`, `left`, `right`, `up`, `down`, `land`) oraz szacowanego czasu przelotu.
 * **Kolorowanie prześwitów i symulacja:** odcinki trasy są kolorowane na bieżąco (`cyjan` = bezpieczny prześwit, `bursztyn` = poniżej marginesu, `czerwony` = kolizja), a symulacja pozwala odtworzyć lot z regulacją tempa (`1×`, `2×`, `4×`) i suwakiem czasu.
+* **Odtwarzanie porównawcze (zakładka „Logi CSV”):** przycisk **Odtwórz oba** uruchamia jednocześnie normalnego drona (`LOT` — pomarańczowy) na trajektorii faktycznej z CSV oraz półprzezroczystego drona-ducha (`DUCH` — cyjanowy) na trasie zaplanowanej, z linią odchyłki 3D na żywo (`RMSE`, `Maks. odch.` i bieżąca odchyłka `Δ [cm]`).
 
 ---
 

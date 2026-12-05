@@ -115,6 +115,10 @@
 
     <!-- Akcje i eksport -->
     <div class="flex items-center gap-1.5 flex-wrap">
+      <button id="btnTopLive" title="Otwórz podgląd na żywo OptiTrack (Live)" class="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 rounded-lg text-[11px] font-semibold text-slate-200 transition">
+        <span id="topLiveDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+        <span id="topLiveLabel" class="font-mono">Live OT</span>
+      </button>
       <div class="flex items-center bg-slate-900/80 rounded-lg p-0.5 border border-slate-700/80">
         <button id="btnUndo" title="Cofnij (Ctrl+Z)" class="px-2 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-md disabled:opacity-30">↶</button>
         <button id="btnRedo" title="Ponów (Ctrl+Y)" class="px-2 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-md disabled:opacity-30">↷</button>
@@ -264,12 +268,13 @@
 
   <!-- PRAWY PANEL ANALITYCZNY -->
   <aside class="fixed top-16 right-2.5 bottom-12 z-20 w-80 cad-glass rounded-xl p-3 flex flex-col gap-2.5 overflow-hidden shadow-2xl">
-    <div class="grid grid-cols-5 gap-1 bg-slate-900/80 p-1 rounded-lg border border-slate-700/80 shrink-0">
-      <button data-tab="bom" class="tab-btn active py-1 rounded text-[10px] font-semibold">BOM</button>
-      <button data-tab="cage" class="tab-btn py-1 rounded text-[10px] font-semibold text-slate-300 hover:text-white">Klatka</button>
-      <button data-tab="logs" class="tab-btn py-1 rounded text-[10px] font-semibold text-slate-300 hover:text-white">Logi</button>
-      <button data-tab="flight" class="tab-btn py-1 rounded text-[10px] font-semibold text-slate-300 hover:text-white">Trasa</button>
-      <button data-tab="score" class="tab-btn py-1 rounded text-[10px] font-semibold text-amber-300 hover:text-white">Wynik</button>
+    <div class="grid grid-cols-6 gap-1 bg-slate-900/80 p-1 rounded-lg border border-slate-700/80 shrink-0">
+      <button data-tab="bom" class="tab-btn active py-1 px-0.5 rounded text-[10px] font-semibold truncate">BOM</button>
+      <button data-tab="cage" class="tab-btn py-1 px-0.5 rounded text-[10px] font-semibold text-slate-300 hover:text-white truncate">Klatka</button>
+      <button data-tab="logs" class="tab-btn py-1 px-0.5 rounded text-[10px] font-semibold text-slate-300 hover:text-white truncate">Logi</button>
+      <button data-tab="flight" class="tab-btn py-1 px-0.5 rounded text-[10px] font-semibold text-slate-300 hover:text-white truncate">Trasa</button>
+      <button data-tab="score" class="tab-btn py-1 px-0.5 rounded text-[10px] font-semibold text-amber-300 hover:text-white truncate">Wynik</button>
+      <button data-tab="live" class="tab-btn py-1 px-0.5 rounded text-[10px] font-semibold text-emerald-300 hover:text-white truncate">Live</button>
     </div>
 
     <div class="flex-1 overflow-y-auto pr-0.5 space-y-3">
@@ -633,6 +638,98 @@
           </div>
         </div>
       </div>
+
+      <!-- ZAKŁADKA LIVE OPTITRACK -->
+      <div id="tab-live" class="tab-pane hidden space-y-2.5 text-xs">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase text-emerald-300">Połączenie OptiTrack Live (WS)</span>
+            <span id="liveConnStatus" class="text-[10px] font-mono text-slate-400">Rozłączono</span>
+          </div>
+          <label class="flex flex-col text-[10px] text-slate-400">Adres WebSocket mostka
+            <input id="liveWsUrl" type="text" value="ws://127.0.0.1:8765/ws" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-slate-100 font-mono mt-0.5" />
+          </label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btnLiveConnect" class="py-1.5 px-2 bg-emerald-600/85 hover:bg-emerald-500 text-white rounded-lg font-semibold text-[11px]">🔌 Połącz Live</button>
+            <button id="btnLiveDemo" class="py-1.5 px-2 bg-violet-600/70 hover:bg-violet-500 border border-violet-500/60 text-white rounded-lg font-semibold text-[11px]">▶ Demo (sym. OT)</button>
+          </div>
+          <button id="btnLiveLoadDemoPlan" class="w-full py-1 px-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 rounded-lg text-[10px] font-medium">
+            📐 Załaduj trasę pasującą do Demo (03.12)
+          </button>
+          <div class="grid grid-cols-2 gap-1.5 pt-0.5 text-[10px]">
+            <label class="flex flex-col text-slate-400">Rigid Body
+              <select id="liveBodySelect" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-slate-200 font-mono mt-0.5">
+                <option value="">Auto</option>
+              </select>
+            </label>
+            <label class="flex flex-col text-slate-400">Oś pionowa OT
+              <select id="liveUpAxisSelect" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-slate-200 font-mono mt-0.5">
+                <option value="z" selected>Z-up (ENU)</option>
+                <option value="y">Y-up (Motive)</option>
+              </select>
+            </label>
+          </div>
+          <div class="flex justify-between text-[10px] font-mono text-slate-400 pt-0.5">
+            <span>Częstotliwość OT:</span>
+            <span id="liveOtRate" class="text-slate-200">0.0 Hz</span>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2 space-y-1 text-[11px]">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Telemetria na żywo</span>
+            <span id="liveVisVal" class="font-mono text-[10px] text-slate-500">BRAK DANYCH</span>
+          </div>
+          <div class="flex justify-between"><span class="text-slate-400">Pozycja XYZ:</span><span id="livePosVal" class="font-mono text-white">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Kurs (Yaw):</span><span id="liveYawVal" class="font-mono text-slate-200">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Prześwit przeszkód:</span><span id="liveClearVal" class="font-mono text-slate-300">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Odchyłka od planu:</span><span id="livePlanErrVal" class="font-mono text-slate-300">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Postęp trasy:</span><span id="livePlanProgVal" class="font-mono text-cyan-300">--</span></div>
+          <div class="border-t border-slate-800 my-1 pt-1 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">
+            <div class="flex justify-between"><span class="text-slate-500">Stan:</span><span id="liveFlightStateVal" class="font-mono text-slate-200">--</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Bateria:</span><span id="liveBatteryVal" class="font-mono text-slate-200">--</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Komenda:</span><span id="liveCmdVal" class="font-mono text-cyan-300">--</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Gest:</span><span id="liveGestureVal" class="font-mono text-violet-300">--</span></div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5 text-[11px]">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Wizualizacja 3D</span>
+            <button id="btnLiveClearTrail" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-[10px] text-slate-300">Wyczyść ślad</button>
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+            <input id="chkLiveTrail" type="checkbox" checked class="rounded" />
+            <span>Rysuj ślad przelotu na żywo</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+            <input id="chkLiveGhost" type="checkbox" checked class="rounded" />
+            <span>Pokaż ducha na najbliższym punkcie planu</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+            <input id="chkLiveFollowCam" type="checkbox" class="rounded" />
+            <span>Śledź drona kamerą</span>
+          </label>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Nagrywanie próby & Wynik</span>
+            <span id="liveRecTimer" class="font-mono text-[10px] text-slate-400">0.0 s</span>
+          </div>
+          <div class="flex gap-1.5">
+            <button id="btnLiveRecord" class="flex-1 py-1.5 px-2 bg-rose-600/80 hover:bg-rose-500 text-white rounded-lg font-semibold text-[11px] disabled:opacity-40" disabled>⏺ Nagrywaj próbę</button>
+            <button id="btnLiveExportCsv" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-slate-200 text-[11px] disabled:opacity-40" disabled title="Pobierz ostatnie nagranie jako CSV">💾 CSV</button>
+          </div>
+          <div id="liveRecCount" class="text-[10px] font-mono text-slate-400 text-right">0 próbek</div>
+        </div>
+
+        <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2 space-y-1 text-[10px] text-slate-400">
+          <div class="font-semibold text-slate-300">Uruchomienie mostka w terminalu:</div>
+          <code class="block bg-slate-900 px-1.5 py-1 rounded text-emerald-300 font-mono select-all">python3 live_bridge.py --open</code>
+          <code class="block bg-slate-900 px-1.5 py-1 rounded text-violet-300 font-mono select-all">python3 live_bridge.py --demo --open</code>
+        </div>
+      </div>
     </div>
   </aside>
 
@@ -725,6 +822,34 @@
 
       csvLogs: [], // [{ id, name, color, visible, data, eval }]
 
+      live: {
+        ws: null,
+        connected: false,
+        otConnected: false,
+        demoActive: false,
+        source: 'idle',
+        otHz: 0,
+        bodyName: '',
+        availableBodies: [],
+        lastBodiesKey: '',
+        upAxis: 'z',
+        lastFrame: null,
+        lastEval: null,
+        showTrail: true,
+        showGhost: true,
+        followCam: false,
+        recording: false,
+        recStartTs: 0,
+        recSamples: [],
+        lastRecordedSamples: null,
+        lastRecordedName: '',
+        lastPosForYaw: null,
+        yawRad: 0,
+        trailCount: 0,
+        trailLastPt: null,
+        pendingDemoStart: false,
+      },
+
       history: [],
       historyIdx: -1,
     };
@@ -784,7 +909,17 @@
     const actualDroneGroup = new THREE.Group();
     const ghostDroneGroup = new THREE.Group();
     const dualTetherGroup = new THREE.Group();
-    scene.add(arenaGroup, panelsGroup, selectionGroup, ghostGroup, pathGroup, corridorGroup, csvGroup, droneGroup, actualDroneGroup, ghostDroneGroup, dualTetherGroup);
+    const liveDroneGroup = new THREE.Group();
+    const liveTrailGroup = new THREE.Group();
+    scene.add(arenaGroup, panelsGroup, selectionGroup, ghostGroup, pathGroup, corridorGroup, csvGroup, droneGroup, actualDroneGroup, ghostDroneGroup, dualTetherGroup, liveDroneGroup, liveTrailGroup);
+
+    const MAX_LIVE_TRAIL_PTS = 4000;
+    let liveDropLine = null;
+    let liveFloorRing = null;
+    let liveAlertRing = null;
+    let liveTrailLine = null;
+    let liveTrailPos = null;
+    let liveTrailCol = null;
 
     function disableRaycast(obj) {
       obj.raycast = () => {};
@@ -1034,7 +1169,37 @@
       targetGroup.visible = false;
     }
 
+    function initLiveTrail() {
+      disposeGroup(liveTrailGroup);
+      liveTrailPos = new Float32Array(MAX_LIVE_TRAIL_PTS * 3);
+      liveTrailCol = new Float32Array(MAX_LIVE_TRAIL_PTS * 3);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(liveTrailPos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(liveTrailCol, 3));
+      geo.setDrawRange(0, 0);
+      const mat = new THREE.LineBasicMaterial({ vertexColors: true });
+      liveTrailLine = new THREE.Line(geo, mat);
+      liveTrailLine.frustumCulled = false;
+      liveTrailLine.raycast = () => {};
+      liveTrailGroup.add(liveTrailLine);
+      state.live.trailCount = 0;
+      state.live.trailLastPt = null;
+    }
+
+    function clearLiveTrail() {
+      state.live.trailCount = 0;
+      state.live.trailLastPt = null;
+      if (liveTrailLine) {
+        liveTrailLine.geometry.setDrawRange(0, 0);
+      }
+    }
+
     function buildDroneMesh() {
+      disposeGroup(droneGroup);
+      disposeGroup(actualDroneGroup);
+      disposeGroup(ghostDroneGroup);
+      disposeGroup(liveDroneGroup);
+
       createDroneModel(droneGroup, {
         bodyColor: 0x0ea5e9,
         cageColor: 0x38bdf8,
@@ -1057,6 +1222,46 @@
         labelText: 'DUCH',
         labelColor: '#67e8f9',
       });
+      createDroneModel(liveDroneGroup, {
+        bodyColor: 0x10b981,
+        cageColor: 0x34d399,
+        noseColor: 0xfacc15,
+        opacity: 1.0,
+        labelText: 'LIVE',
+        labelColor: '#34d399',
+      });
+
+      const dropGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, -0.5, 0),
+      ]);
+      liveDropLine = new THREE.Line(
+        dropGeo,
+        new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.65 })
+      );
+      liveDropLine.raycast = () => {};
+      liveDroneGroup.add(liveDropLine);
+
+      liveFloorRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.045, 0.068, 24),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+      );
+      liveFloorRing.rotation.x = -Math.PI / 2;
+      liveFloorRing.position.set(0, -0.5, 0);
+      liveFloorRing.raycast = () => {};
+      liveDroneGroup.add(liveFloorRing);
+
+      const droneRad = Math.max(0.11, (state.config.droneWcm / 100) * 0.85);
+      liveAlertRing = new THREE.Mesh(
+        new THREE.TorusGeometry(droneRad, 0.012, 8, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.9 })
+      );
+      liveAlertRing.rotation.x = Math.PI / 2;
+      liveAlertRing.visible = false;
+      liveAlertRing.raycast = () => {};
+      liveDroneGroup.add(liveAlertRing);
+
+      initLiveTrail();
     }
 
     // =========================================================================
@@ -2233,7 +2438,7 @@
     function buildToleranceCorridor(poly) {
       disposeGroup(corridorGroup);
       if (!state.showCorridor || !poly || !poly.sampled || poly.sampled.length < 2) return;
-      if (state.csvLogs.length === 0 && state.activeTab !== 'score') return;
+      if (state.csvLogs.length === 0 && state.activeTab !== 'score' && state.activeTab !== 'live' && !state.live.connected) return;
 
       const radM = Math.max(0.05, (state.scoring?.corridorRadiusCm || 15) / 100.0);
       const corrMat = new THREE.MeshBasicMaterial({
@@ -2581,7 +2786,10 @@
     }
 
     function updateDualPlaybackPose() {
-      disposeGroup(dualTetherGroup);
+      const liveOwnsScene = state.live.connected && state.live.otConnected && !state.dualPlaying && state.dualTimeS <= 0;
+      if (!liveOwnsScene) {
+        disposeGroup(dualTetherGroup);
+      }
       const log = state.dualActiveLog;
       const timeEl = document.getElementById('dualTimeVal');
       const errEl = document.getElementById('dualErrVal');
@@ -2591,9 +2799,11 @@
       const hudEl = document.getElementById('liveScoreHud');
       if (!log || log.points.length < 2) {
         actualDroneGroup.visible = false;
-        ghostDroneGroup.visible = false;
-        hudEl.classList.add('hidden');
-        hudEl.classList.remove('flex');
+        if (!liveOwnsScene) {
+          ghostDroneGroup.visible = false;
+          hudEl.classList.add('hidden');
+          hudEl.classList.remove('flex');
+        }
         timeEl.textContent = '0.0 / 0.0 s';
         errEl.textContent = 'Odchyłka 3D: --';
         errEl.className = 'text-slate-400';
@@ -2613,9 +2823,11 @@
       const showDrones = state.dualPlaying || state.dualTimeS > 0;
       if (!showDrones) {
         actualDroneGroup.visible = false;
-        ghostDroneGroup.visible = false;
-        hudEl.classList.add('hidden');
-        hudEl.classList.remove('flex');
+        if (!liveOwnsScene) {
+          ghostDroneGroup.visible = false;
+          hudEl.classList.add('hidden');
+          hudEl.classList.remove('flex');
+        }
         errEl.textContent = 'Odchyłka 3D: --';
         errEl.className = 'text-slate-400';
         return;
@@ -2704,6 +2916,566 @@
         );
         tether.raycast = () => {};
         dualTetherGroup.add(tether);
+      }
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x.dataset.tab === tabName));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${tabName}`));
+      buildToleranceCorridor(state.plannedPoly);
+    }
+
+    // =========================================================================
+    // TRYB NA ŻYWO (OPTITRACK LIVE BRIDGE + TELEMETRIA + NAGRYWANIE)
+    // =========================================================================
+    function updateLiveStatusChrome() {
+      const L = state.live;
+      const topBtn = document.getElementById('btnTopLive');
+      const topDot = document.getElementById('topLiveDot');
+      const topLbl = document.getElementById('topLiveLabel');
+      const connEl = document.getElementById('liveConnStatus');
+      const rateEl = document.getElementById('liveOtRate');
+      const btnConn = document.getElementById('btnLiveConnect');
+      const btnDemo = document.getElementById('btnLiveDemo');
+      const btnRec = document.getElementById('btnLiveRecord');
+      const btnCsv = document.getElementById('btnLiveExportCsv');
+
+      if (!L.connected) {
+        topBtn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 rounded-lg text-[11px] font-semibold text-slate-200 transition';
+        topDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        topLbl.textContent = 'Live OT';
+        connEl.textContent = 'Rozłączono';
+        connEl.className = 'text-[10px] font-mono text-slate-400';
+        rateEl.textContent = '0.0 Hz';
+        btnConn.textContent = '🔌 Połącz Live';
+        btnConn.className = 'py-1.5 px-2 bg-emerald-600/85 hover:bg-emerald-500 text-white rounded-lg font-semibold text-[11px]';
+      } else if (L.recording) {
+        const recSec = ((performance.now() - L.recStartTs) / 1000).toFixed(1);
+        topBtn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 bg-rose-950/90 hover:bg-rose-900 border border-rose-500 rounded-lg text-[11px] font-semibold text-rose-100 transition';
+        topDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-pulse';
+        topLbl.textContent = `REC ${recSec}s`;
+        connEl.textContent = L.source === 'replay' ? 'DEMO LIVE (Nagrywanie)' : 'POŁĄCZONO (Nagrywanie)';
+        connEl.className = 'text-[10px] font-mono text-rose-300 font-bold';
+        btnConn.textContent = '⏹ Rozłącz';
+        btnConn.className = 'py-1.5 px-2 bg-slate-800 hover:bg-red-700/80 border border-slate-700 text-slate-200 rounded-lg font-semibold text-[11px]';
+      } else if (L.otConnected) {
+        topBtn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/80 rounded-lg text-[11px] font-semibold text-emerald-100 transition';
+        topDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        topLbl.textContent = L.source === 'replay' ? `DEMO ${Math.round(L.otHz)}Hz` : `LIVE ${Math.round(L.otHz)}Hz`;
+        connEl.textContent = L.source === 'replay' ? `DEMO Replay (${L.bodyName || 'Crazyflie'})` : `OptiTrack LIVE (${L.bodyName || 'Auto'})`;
+        connEl.className = 'text-[10px] font-mono text-emerald-300 font-semibold';
+        rateEl.textContent = `${Number(L.otHz || 0).toFixed(1)} Hz`;
+        btnConn.textContent = '⏹ Rozłącz';
+        btnConn.className = 'py-1.5 px-2 bg-slate-800 hover:bg-red-700/80 border border-slate-700 text-slate-200 rounded-lg font-semibold text-[11px]';
+      } else {
+        topBtn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-950/80 hover:bg-amber-900 border border-amber-500/70 rounded-lg text-[11px] font-semibold text-amber-100 transition';
+        topDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        topLbl.textContent = 'OT brak';
+        connEl.textContent = 'WS OK · Czekam na pakiety OT';
+        connEl.className = 'text-[10px] font-mono text-amber-300';
+        rateEl.textContent = '0.0 Hz';
+        btnConn.textContent = '⏹ Rozłącz';
+        btnConn.className = 'py-1.5 px-2 bg-slate-800 hover:bg-red-700/80 border border-slate-700 text-slate-200 rounded-lg font-semibold text-[11px]';
+      }
+
+      if (L.demoActive) {
+        btnDemo.textContent = '⏹ Zatrzymaj Demo';
+        btnDemo.className = 'py-1.5 px-2 bg-amber-600/80 hover:bg-amber-500 border border-amber-400/60 text-white rounded-lg font-semibold text-[11px]';
+      } else {
+        btnDemo.textContent = '▶ Demo (sym. OT)';
+        btnDemo.className = 'py-1.5 px-2 bg-violet-600/70 hover:bg-violet-500 border border-violet-500/60 text-white rounded-lg font-semibold text-[11px]';
+      }
+
+      btnRec.disabled = !L.connected;
+      if (L.recording) {
+        btnRec.textContent = '⏹ Zakończ i oceń';
+        btnRec.className = 'flex-1 py-1.5 px-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg font-semibold text-[11px] animate-pulse';
+      } else {
+        btnRec.textContent = '⏺ Nagrywaj próbę';
+        btnRec.className = 'flex-1 py-1.5 px-2 bg-rose-600/80 hover:bg-rose-500 text-white rounded-lg font-semibold text-[11px] disabled:opacity-40';
+      }
+      btnCsv.disabled = !L.lastRecordedSamples || L.lastRecordedSamples.length < 2;
+    }
+
+    function populateLiveBodyOptions(bodies) {
+      if (!Array.isArray(bodies)) return;
+      const key = bodies.join('|');
+      if (key === state.live.lastBodiesKey) return;
+      state.live.lastBodiesKey = key;
+      state.live.availableBodies = bodies.slice();
+      const sel = document.getElementById('liveBodySelect');
+      const curVal = sel.value;
+      sel.innerHTML = '<option value="">Auto</option>';
+      bodies.forEach(b => {
+        const opt = document.createElement('option');
+        opt.value = b;
+        opt.textContent = b;
+        sel.appendChild(opt);
+      });
+      if (curVal && bodies.includes(curVal)) sel.value = curVal;
+    }
+
+    function appendLiveTrailPoint(x, y, z, corridorStatus) {
+      if (!liveTrailLine || !liveTrailPos || !liveTrailCol) return;
+      const last = state.live.trailLastPt;
+      if (last && Math.hypot(x - last.x, y - last.y, z - last.z) < 0.015) return;
+
+      const [tx, ty, tz] = E.otToThree(x, y, z);
+      let r = 0.20, g = 0.83, b = 0.60; // emerald default
+      if (corridorStatus === 'perfect') { r = 0.13; g = 0.77; b = 0.37; }
+      else if (corridorStatus === 'margin') { r = 0.22; g = 0.74; b = 0.97; }
+      else if (corridorStatus === 'outside') { r = 0.96; g = 0.25; b = 0.37; }
+
+      if (state.live.trailCount >= MAX_LIVE_TRAIL_PTS) {
+        liveTrailPos.copyWithin(0, 3);
+        liveTrailCol.copyWithin(0, 3);
+        state.live.trailCount = MAX_LIVE_TRAIL_PTS - 1;
+      }
+
+      const i3 = state.live.trailCount * 3;
+      liveTrailPos[i3] = tx;
+      liveTrailPos[i3 + 1] = ty;
+      liveTrailPos[i3 + 2] = tz;
+      liveTrailCol[i3] = r;
+      liveTrailCol[i3 + 1] = g;
+      liveTrailCol[i3 + 2] = b;
+      state.live.trailCount += 1;
+      state.live.trailLastPt = { x, y, z };
+
+      const geo = liveTrailLine.geometry;
+      geo.setDrawRange(0, state.live.trailCount);
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.color.needsUpdate = true;
+    }
+
+    function stopLiveTelemetryVisuals() {
+      liveDroneGroup.visible = false;
+      if (!state.dualPlaying && state.dualTimeS <= 0) {
+        ghostDroneGroup.visible = false;
+        disposeGroup(dualTetherGroup);
+        const hudEl = document.getElementById('liveScoreHud');
+        hudEl.classList.add('hidden');
+        hudEl.classList.remove('flex');
+      }
+      document.getElementById('liveVisVal').textContent = 'BRAK DANYCH';
+      document.getElementById('liveVisVal').className = 'font-mono text-[10px] text-slate-500';
+      document.getElementById('livePosVal').textContent = '--';
+      document.getElementById('liveYawVal').textContent = '--';
+      document.getElementById('liveClearVal').textContent = '--';
+      document.getElementById('livePlanErrVal').textContent = '--';
+      document.getElementById('livePlanProgVal').textContent = '--';
+      document.getElementById('liveFlightStateVal').textContent = '--';
+      document.getElementById('liveBatteryVal').textContent = '--';
+      document.getElementById('liveCmdVal').textContent = '--';
+      document.getElementById('liveGestureVal').textContent = '--';
+    }
+
+    function handleLiveHello(msg) {
+      state.live.demoActive = Boolean(msg.demo_active);
+      if (msg.up_axis === 'z' || msg.up_axis === 'y') {
+        state.live.upAxis = msg.up_axis;
+        document.getElementById('liveUpAxisSelect').value = msg.up_axis;
+      }
+      if (typeof msg.body === 'string') {
+        const sel = document.getElementById('liveBodySelect');
+        if (Array.from(sel.options).some(o => o.value === msg.body)) {
+          sel.value = msg.body;
+        }
+      }
+      if (Array.isArray(msg.available_bodies)) {
+        populateLiveBodyOptions(msg.available_bodies);
+      }
+      updateLiveStatusChrome();
+    }
+
+    function handleLiveTelemetry(msg) {
+      const L = state.live;
+      L.otConnected = Boolean(msg.ot_connected);
+      L.demoActive = Boolean(msg.demo_active);
+      L.source = msg.source || 'idle';
+      L.otHz = Number(msg.ot_hz) || 0;
+      L.bodyName = msg.body_name || '';
+      if (Array.isArray(msg.available_bodies)) {
+        populateLiveBodyOptions(msg.available_bodies);
+      }
+
+      updateLiveStatusChrome();
+
+      if (!L.otConnected) {
+        stopLiveTelemetryVisuals();
+        return;
+      }
+
+      // Wstrzymaj odtwarzacze offline, jeśli leci strumień na żywo
+      if (state.simPlaying) {
+        state.simPlaying = false;
+        droneGroup.visible = false;
+        document.getElementById('btnSimFlight').textContent = '▶ Symuluj';
+      }
+      if (state.dualPlaying) {
+        stopDualPlayback();
+      }
+
+      const x = Number(msg.x) || 0;
+      const y = Number(msg.y) || 0;
+      const z = Number(msg.z) || 0;
+      const vis = Number(msg.visible) !== 0;
+
+      // Readout UI telemetrii gestów
+      document.getElementById('liveFlightStateVal').textContent = msg.flight_state || '--';
+      document.getElementById('liveCmdVal').textContent = msg.command || 'none';
+      const confPct = Number(msg.gesture_conf) > 0 ? ` (${Math.round(Number(msg.gesture_conf) * 100)}%)` : '';
+      document.getElementById('liveGestureVal').textContent = `${msg.gesture || 'none'}${confPct}`;
+      document.getElementById('liveBatteryVal').textContent = Number(msg.battery_vbat) > 0
+        ? `${Number(msg.battery_pct || 0).toFixed(0)}% (${Number(msg.battery_vbat).toFixed(2)}V)`
+        : '--';
+
+      const visEl = document.getElementById('liveVisVal');
+      if (vis) {
+        visEl.textContent = L.source === 'replay' ? 'DEMO OK' : 'MARKER OK';
+        visEl.className = 'font-mono text-[10px] text-emerald-400 font-bold';
+      } else {
+        visEl.textContent = 'BRAK MARKERA';
+        visEl.className = 'font-mono text-[10px] text-amber-400 font-bold';
+      }
+
+      document.getElementById('livePosVal').textContent = `[${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}] m`;
+
+      // Kurs (yaw)
+      let yawDeg = 0;
+      const rawYaw = Number(msg.yaw) || 0;
+      if (Math.abs(rawYaw) > 1e-4) {
+        const yawRadEnu = Math.abs(rawYaw) > 6.35 ? (rawYaw * Math.PI) / 180 : rawYaw;
+        L.yawRad = Math.PI / 2 + yawRadEnu;
+        yawDeg = Math.round((yawRadEnu * 180) / Math.PI);
+      } else if (L.lastPosForYaw) {
+        const dx = x - L.lastPosForYaw.x;
+        const dy = y - L.lastPosForYaw.y;
+        if (Math.hypot(dx, dy) > 0.005) {
+          L.yawRad = Math.atan2(dx, -dy);
+          yawDeg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+          L.lastPosForYaw = { x, y, z };
+        }
+      } else {
+        L.lastPosForYaw = { x, y, z };
+      }
+      document.getElementById('liveYawVal').textContent = `${yawDeg}°`;
+
+      // Ocena live względem wirtualnych przeszkód i planu
+      const ev = E.evaluateLiveFrame(
+        { x, y, z },
+        state.plannedPoly,
+        state.panels,
+        state.config,
+        state.scoring
+      );
+      L.lastFrame = msg;
+      L.lastEval = ev;
+
+      // Pozycjonowanie drona LIVE w 3D
+      const p3 = E.otToThree(x, y, z);
+      liveDroneGroup.visible = true;
+      liveDroneGroup.position.set(...p3);
+      liveDroneGroup.rotation.y = L.yawRad;
+
+      if (liveDropLine && liveFloorRing) {
+        const dropLenY = Math.min(0, -p3[1] + 0.005);
+        const posAttr = liveDropLine.geometry.getAttribute('position');
+        posAttr.setXYZ(1, 0, dropLenY, 0);
+        posAttr.needsUpdate = true;
+        liveFloorRing.position.set(0, dropLenY + 0.001, 0);
+      }
+
+      const clrEl = document.getElementById('liveClearVal');
+      if (ev && ev.clearanceCm !== null) {
+        if (ev.collision) {
+          clrEl.textContent = '0.0 cm (KOLIZJA!)';
+          clrEl.className = 'font-mono text-rose-400 font-bold';
+          if (liveAlertRing) {
+            liveAlertRing.visible = true;
+            liveAlertRing.material.color.setHex(0xef4444);
+          }
+        } else if (ev.nearObstacle) {
+          clrEl.textContent = `${ev.clearanceCm.toFixed(1)} cm (BLISKO)`;
+          clrEl.className = 'font-mono text-amber-400 font-bold';
+          if (liveAlertRing) {
+            liveAlertRing.visible = true;
+            liveAlertRing.material.color.setHex(0xf59e0b);
+          }
+        } else {
+          clrEl.textContent = `${ev.clearanceCm.toFixed(1)} cm (OK)`;
+          clrEl.className = 'font-mono text-emerald-400';
+          if (liveAlertRing) liveAlertRing.visible = false;
+        }
+      } else {
+        clrEl.textContent = 'Brak przeszkód';
+        clrEl.className = 'font-mono text-slate-400';
+        if (liveAlertRing) liveAlertRing.visible = false;
+      }
+
+      // Ślad przelotu na żywo
+      liveTrailGroup.visible = L.showTrail;
+      if (vis && L.showTrail) {
+        appendLiveTrailPoint(x, y, z, ev ? ev.corridorStatus : null);
+      }
+
+      // Duch na najbliższym punkcie planu + linia odchyłki
+      disposeGroup(dualTetherGroup);
+      const errEl = document.getElementById('livePlanErrVal');
+      const progEl = document.getElementById('livePlanProgVal');
+      if (ev && ev.plannedProj) {
+        const proj = ev.plannedProj;
+        errEl.textContent = `${ev.errCm.toFixed(1)} cm`;
+        errEl.className = ev.corridorStatus === 'perfect'
+          ? 'font-mono text-emerald-400 font-bold'
+          : (ev.corridorStatus === 'margin' ? 'font-mono text-cyan-300 font-semibold' : 'font-mono text-rose-400 font-bold');
+        progEl.textContent = `${ev.progressPct.toFixed(0)} %`;
+
+        if (L.showGhost) {
+          const g3 = E.otToThree(proj.x, proj.y, proj.z);
+          ghostDroneGroup.visible = true;
+          ghostDroneGroup.position.set(...g3);
+          if (state.pathMode === 'axial') {
+            const basis = E.HEADING_BASIS[state.pathHeading] || E.HEADING_BASIS['+Y'];
+            ghostDroneGroup.rotation.y = Math.atan2(basis.forward[0], -basis.forward[1]);
+          } else if (Math.hypot(proj.tx, proj.ty) > 1e-3) {
+            ghostDroneGroup.rotation.y = Math.atan2(proj.tx, -proj.ty);
+          }
+          const tether = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...p3), new THREE.Vector3(...g3)]),
+            new THREE.LineBasicMaterial({ color: 0xe879f9 })
+          );
+          tether.raycast = () => {};
+          dualTetherGroup.add(tether);
+        } else {
+          ghostDroneGroup.visible = false;
+        }
+      } else {
+        ghostDroneGroup.visible = false;
+        errEl.textContent = 'Brak planu trasy';
+        errEl.className = 'font-mono text-slate-500';
+        progEl.textContent = '--';
+      }
+
+      // Pływający HUD u góry ekranu
+      const hudEl = document.getElementById('liveScoreHud');
+      hudEl.classList.remove('hidden');
+      hudEl.classList.add('flex');
+      const hudScore = document.getElementById('liveHudScore');
+      const hudStatus = document.getElementById('liveHudStatus');
+      const hudErr = document.getElementById('liveHudErr');
+      const hudTime = document.getElementById('liveHudTime');
+
+      if (L.recording) {
+        const recSec = ((performance.now() - L.recStartTs) / 1000).toFixed(1);
+        hudScore.textContent = `🔴 REC ${recSec}s`;
+        hudScore.className = 'font-mono font-bold text-rose-400';
+      } else {
+        const tag = L.source === 'replay' ? 'DEMO' : 'LIVE';
+        hudScore.textContent = `🟢 ${tag} ${Math.round(L.otHz)}Hz`;
+        hudScore.className = 'font-mono font-bold text-emerald-300';
+      }
+
+      if (!vis) {
+        hudStatus.textContent = '⚠ Brak markera';
+        hudStatus.className = 'font-semibold text-amber-400';
+      } else if (ev && ev.collision) {
+        hudStatus.textContent = '⛔ KOLIZJA Z TOREM';
+        hudStatus.className = 'font-semibold text-rose-400';
+      } else if (ev && ev.nearObstacle) {
+        hudStatus.textContent = `⚠ Blisko maty (${ev.clearanceCm.toFixed(0)}cm)`;
+        hudStatus.className = 'font-semibold text-amber-300';
+      } else if (ev && ev.corridorStatus === 'perfect') {
+        hudStatus.textContent = '✓ Idealnie';
+        hudStatus.className = 'font-semibold text-emerald-400';
+      } else if (ev && ev.corridorStatus === 'margin') {
+        hudStatus.textContent = '● W korytarzu';
+        hudStatus.className = 'font-semibold text-cyan-300';
+      } else if (ev && ev.corridorStatus === 'outside') {
+        hudStatus.textContent = '✕ Poza korytarzem';
+        hudStatus.className = 'font-semibold text-rose-400';
+      } else {
+        hudStatus.textContent = msg.flight_state || 'LIVE';
+        hudStatus.className = 'font-semibold text-emerald-300';
+      }
+
+      if (ev && ev.errCm !== null) {
+        hudErr.textContent = `Δ ${ev.errCm.toFixed(1)} cm`;
+      } else if (ev && ev.clearanceCm !== null) {
+        hudErr.textContent = `Prześwit ${ev.clearanceCm.toFixed(1)} cm`;
+      } else {
+        hudErr.textContent = `Z ${z.toFixed(2)} m`;
+      }
+
+      const batTxt = Number(msg.battery_vbat) > 0 ? ` · 🔋${Number(msg.battery_pct || 0).toFixed(0)}%` : '';
+      hudTime.textContent = `${msg.command && msg.command !== 'none' ? msg.command : (msg.flight_state || 'IDLE')}${batTxt}`;
+
+      // Nagrywanie próby na żywo
+      if (L.recording && vis) {
+        const tSec = (performance.now() - L.recStartTs) / 1000;
+        L.recSamples.push({
+          t: Number(tSec.toFixed(4)),
+          x,
+          y,
+          z,
+          roll: Number(msg.roll) || 0,
+          pitch: Number(msg.pitch) || 0,
+          yaw: Number(msg.yaw) || 0,
+          cmd: msg.command || 'none',
+          state: msg.flight_state || 'LIVE',
+          gesture: msg.gesture || 'none',
+          battery_vbat: Number(msg.battery_vbat) || 0,
+          battery_pct: Number(msg.battery_pct) || 0,
+        });
+        document.getElementById('liveRecTimer').textContent = `${tSec.toFixed(1)} s`;
+        document.getElementById('liveRecCount').textContent = `${L.recSamples.length} próbek`;
+      }
+    }
+
+    function sendLiveWsCommand(payload) {
+      if (state.live.ws && state.live.ws.readyState === WebSocket.OPEN) {
+        state.live.ws.send(JSON.stringify(payload));
+        return true;
+      }
+      return false;
+    }
+
+    function connectLiveWs() {
+      if (state.live.ws && (state.live.ws.readyState === WebSocket.OPEN || state.live.ws.readyState === WebSocket.CONNECTING)) {
+        return;
+      }
+      const url = (document.getElementById('liveWsUrl').value || 'ws://127.0.0.1:8765/ws').trim();
+      let ws;
+      try {
+        ws = new WebSocket(url);
+      } catch (err) {
+        showToast(`Nieprawidłowy adres WebSocket: ${err.message}`, 'error');
+        return;
+      }
+      state.live.ws = ws;
+      document.getElementById('liveConnStatus').textContent = 'Łączenie...';
+      document.getElementById('liveConnStatus').className = 'text-[10px] font-mono text-cyan-300';
+
+      ws.addEventListener('open', () => {
+        state.live.connected = true;
+        updateLiveStatusChrome();
+        buildToleranceCorridor(state.plannedPoly);
+        showToast('Połączono z mostkiem OptiTrack Live.', 'success');
+        if (state.live.pendingDemoStart) {
+          state.live.pendingDemoStart = false;
+          sendLiveWsCommand({ type: 'demo_control', action: 'start', rate_mult: 2.0, trim_idle: true });
+        }
+      });
+
+      ws.addEventListener('message', ev => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'hello') handleLiveHello(msg);
+          else if (msg.type === 'telemetry') handleLiveTelemetry(msg);
+        } catch (_err) {
+          // ignoruj uszkodzone ramki
+        }
+      });
+
+      ws.addEventListener('error', () => {
+        showToast('Błąd połączenia z live_bridge.py. Upewnij się, że mostek jest uruchomiony.', 'error');
+      });
+
+      ws.addEventListener('close', () => {
+        const wasConnected = state.live.connected;
+        if (state.live.recording) {
+          stopLiveRecording();
+        }
+        state.live.ws = null;
+        state.live.connected = false;
+        state.live.otConnected = false;
+        state.live.demoActive = false;
+        state.live.pendingDemoStart = false;
+        stopLiveTelemetryVisuals();
+        updateLiveStatusChrome();
+        buildToleranceCorridor(state.plannedPoly);
+        if (wasConnected) {
+          showToast('Rozłączono z mostkiem OptiTrack Live.', 'info');
+        }
+      });
+    }
+
+    function disconnectLiveWs() {
+      state.live.pendingDemoStart = false;
+      if (state.live.recording) {
+        stopLiveRecording();
+      }
+      if (state.live.ws) {
+        state.live.ws.close();
+        state.live.ws = null;
+      }
+      state.live.connected = false;
+      state.live.otConnected = false;
+      state.live.demoActive = false;
+      stopLiveTelemetryVisuals();
+      updateLiveStatusChrome();
+    }
+
+    function startLiveRecording() {
+      if (!state.live.connected) {
+        showToast('Najpierw połącz się z mostkiem Live.', 'error');
+        return;
+      }
+      state.live.recording = true;
+      state.live.recStartTs = performance.now();
+      state.live.recSamples = [];
+      document.getElementById('liveRecTimer').textContent = '0.0 s';
+      document.getElementById('liveRecCount').textContent = '0 próbek';
+      updateLiveStatusChrome();
+      showToast('Rozpoczęto nagrywanie próby live.', 'info');
+    }
+
+    function stopLiveRecording() {
+      if (!state.live.recording) return;
+      state.live.recording = false;
+      const samples = state.live.recSamples.slice();
+      state.live.recSamples = [];
+
+      if (samples.length < 2) {
+        updateLiveStatusChrome();
+        showToast('Nagranie za krótkie (brak min. 2 widocznych próbek XYZ).', 'error');
+        return;
+      }
+
+      const now = new Date();
+      const pad2 = n => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+      const logName = `live_${stamp}.csv`;
+
+      try {
+        const parsed = E.buildRecordedFlightLog(samples, logName);
+        state.live.lastRecordedSamples = samples;
+        state.live.lastRecordedName = logName;
+
+        const idx = state.csvLogs.length;
+        const entry = {
+          id: `live_${Date.now()}`,
+          name: logName,
+          color: LOG_COLORS[idx % LOG_COLORS.length],
+          visible: true,
+          data: parsed,
+          eval: null,
+        };
+        state.csvLogs.push(entry);
+        state.dualLogId = entry.id;
+        state.scoreLogId = entry.id;
+        recheckCsvLogs();
+        updateLiveStatusChrome();
+
+        if (entry.score) {
+          showToast(`Zapisano ${logName}: ${entry.score.rank} · ${entry.score.totalScore} / 1000 pkt!`, 'success');
+        } else {
+          showToast(`Zapisano ${logName} (${parsed.rawCount} próbek). Ustaw trasę w zakładce Trasa, aby ocenić wynik.`, 'success');
+        }
+      } catch (err) {
+        updateLiveStatusChrome();
+        showToast(err.message, 'error');
       }
     }
 
@@ -2817,13 +3589,9 @@
       document.querySelectorAll('.orient-btn').forEach(b => b.addEventListener('click', () => setPanelOrient(b.dataset.orient)));
       document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => setCameraView(b.dataset.cam)));
 
-      // Zakładki prawego panelu
-      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
-        state.activeTab = b.dataset.tab;
-        document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x === b));
-        document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${b.dataset.tab}`));
-        buildToleranceCorridor(state.plannedPoly);
-      }));
+      // Zakładki prawego panelu + przycisk Live w nagłówku
+      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.getElementById('btnTopLive').addEventListener('click', () => switchTab('live'));
 
       document.getElementById('presetSelect').addEventListener('change', e => {
         if (e.target.value) { loadPreset(e.target.value); e.target.value = ''; }
@@ -3723,6 +4491,94 @@
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
+
+      // Live OptiTrack UI
+      const wsInput = document.getElementById('liveWsUrl');
+      if (window.location.protocol.startsWith('http')) {
+        const wsProto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+        wsInput.value = `${wsProto}://${window.location.host}/ws`;
+      } else {
+        wsInput.value = 'ws://127.0.0.1:8765/ws';
+      }
+
+      document.getElementById('btnLiveConnect').addEventListener('click', () => {
+        if (state.live.connected) disconnectLiveWs();
+        else connectLiveWs();
+      });
+
+      document.getElementById('btnLiveDemo').addEventListener('click', () => {
+        if (!state.live.connected) {
+          state.live.pendingDemoStart = true;
+          connectLiveWs();
+          return;
+        }
+        const action = state.live.demoActive ? 'stop' : 'start';
+        sendLiveWsCommand({ type: 'demo_control', action, rate_mult: 2.0, trim_idle: true });
+      });
+
+      document.getElementById('btnLiveLoadDemoPlan').addEventListener('click', () => {
+        const ex = window.DroneTrackExamples;
+        if (!ex || !ex.samplePlannedPath) {
+          showToast('Brak danych planu Demo (examples.js).', 'error');
+          return;
+        }
+        const np = E.normalizePath(ex.samplePlannedPath);
+        state.pathMode = np.mode;
+        state.pathHeading = np.heading;
+        state.pathSpeedMs = np.speedMs;
+        state.pathStart = np.start;
+        state.pathWaypoints = np.waypoints;
+        state.pathFinish = np.finish;
+        state.selectedWp = null;
+        state.simPlaying = false;
+        state.simDistM = 0;
+        syncPathControlsUI();
+        rebuildTestPath3D();
+        pushHistory();
+        showToast('Załadowano trasę planowaną dopasowaną do Demo (03.12).', 'success');
+      });
+
+      document.getElementById('liveBodySelect').addEventListener('change', e => {
+        sendLiveWsCommand({ type: 'set_config', body: e.target.value || '' });
+      });
+      document.getElementById('liveUpAxisSelect').addEventListener('change', e => {
+        const axis = e.target.value === 'y' ? 'y' : 'z';
+        state.live.upAxis = axis;
+        sendLiveWsCommand({ type: 'set_config', up_axis: axis });
+      });
+      document.getElementById('chkLiveTrail').addEventListener('change', e => {
+        state.live.showTrail = e.target.checked;
+        liveTrailGroup.visible = state.live.showTrail;
+      });
+      document.getElementById('btnLiveClearTrail').addEventListener('click', () => {
+        clearLiveTrail();
+        showToast('Wyczyszczono ślad przelotu na żywo.', 'info');
+      });
+      document.getElementById('chkLiveGhost').addEventListener('change', e => {
+        state.live.showGhost = e.target.checked;
+        if (!state.live.showGhost && state.live.connected && !state.dualPlaying) {
+          ghostDroneGroup.visible = false;
+          disposeGroup(dualTetherGroup);
+        }
+      });
+      document.getElementById('chkLiveFollowCam').addEventListener('change', e => {
+        state.live.followCam = e.target.checked;
+      });
+      document.getElementById('btnLiveRecord').addEventListener('click', () => {
+        if (state.live.recording) stopLiveRecording();
+        else startLiveRecording();
+      });
+      document.getElementById('btnLiveExportCsv').addEventListener('click', () => {
+        if (!state.live.lastRecordedSamples || state.live.lastRecordedSamples.length < 2) return;
+        const csvTxt = E.exportFlightSamplesToCsv(state.live.lastRecordedSamples);
+        const blob = new Blob([csvTxt], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = state.live.lastRecordedName || `live_flight_${Date.now()}.csv`;
+        a.click();
+        showToast(`Pobrano plik ${a.download}`, 'success');
+      });
+      updateLiveStatusChrome();
     }
 
     // =========================================================================
@@ -3732,6 +4588,11 @@
     function animate() {
       requestAnimationFrame(animate);
       const dt = clock.getDelta();
+
+      if (state.live.followCam && state.live.connected && state.live.otConnected && liveDroneGroup.visible) {
+        controls.target.lerp(liveDroneGroup.position, Math.min(1, dt * 6 + 0.05));
+      }
+
       controls.update();
 
       if (state.simPlaying && state.plannedPoly && state.plannedPoly.lengthM > 0) {

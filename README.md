@@ -56,6 +56,39 @@ W prawym panelu w zakładce **Trasa 3D** można projektować i weryfikować tras
 
 ---
 
+## 📡 Podgląd na żywo z OptiTrack (`live_bridge.py`)
+
+Narzędzie `live_bridge.py` odbiera w czasie rzeczywistym ramki pozycji z OptiTrack (`UDP :12111`) oraz telemetrię kontrolera gestów Crazyflie (`UDP :12112`) i przesyła je przez WebSocket (`/ws`, domyślnie `30 Hz`) do sceny 3D w przeglądarce. Gniazda UDP używają `SO_REUSEPORT`, dzięki czemu mostek może działać równolegle obok `optitrack_flight_logger.py` bez konfliktu portów.
+
+### 1. Tryb laboratoryjny (z rzeczywistym OptiTrackiem)
+
+```bash
+cd /Users/michalskoczylas/Documents/studia/thesis/nanocockpit/tools/course_designer
+python3 live_bridge.py --open
+```
+
+Opcjonalnie można wskazać nazwę obiektu (`--body Crazyflie`), oś pionową (`--up-axis y` dla Motive Y-up zamiast domyślnego `z`) lub częstotliwość WebSocket (`--ws-hz 45`). W przeglądarce kliknij przycisk **Live OT** w górnym pasku (lub zakładkę **Live**) i wybierz **Połącz Live**.
+
+### 2. Tryb offline Demo / Replay (poza laboratorium)
+
+Pozwala przetestować cały widok live 3D, alerty kolizji z wirtualnymi przeszkodami i śledzenie korytarza na przykładowym locie z `03.12` (lub dowolnym pliku CSV):
+
+```bash
+python3 live_bridge.py --demo --open
+# lub własny log:
+python3 live_bridge.py --replay-csv courses/flight_session_20261203_140705_sample.csv --rate-mult 2 --open
+```
+
+Po otwarciu zakładki **Live** w przeglądarce kliknij **Połącz Live** (albo od razu **Demo (sym. OT)**) oraz **Załaduj trasę pasującą do Demo (03.12)**.
+
+### 3. Co widać na żywo i nagrywanie próby
+
+* **Dron LIVE w 3D** (zielony) z rzutem wysokości na podłogę, bieżącym śladem kolorowanym wg korytarza tolerancji oraz pierścieniem ostrzegawczym, gdy dron zbliży się lub wejdzie w zaprojektowaną przeszkodę z pianki.
+* **Duch na planie + linia odchyłki `Δ [cm]`** oraz pływający HUD u góry ekranu (`LIVE Hz`, stan gestu/komendy, bateria, prześwit od przeszkód).
+* **Nagrywanie próby (`⏺ Nagrywaj próbę` -> `⏹ Zakończ i oceń`):** zapisuje bieżący lot do listy prób, od razu wylicza wynik `0–1000 pkt` i rangę `S–D`, a przycisk **💾 CSV** pozwala pobrać nagranie na dysk.
+
+---
+
 ## 🔗 Przepływ pracy z analizą po locie (`plot_flight_data.py`)
 
 1. Zaprojektuj tor w `index.html` (opcjonalnie wczytaj wcześniejsze logi `flight_session_*.csv` w zakładce **Logi CSV** i kliknij **Dopasuj środek klatki do logów**).

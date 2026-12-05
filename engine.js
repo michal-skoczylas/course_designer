@@ -635,6 +635,10 @@
       throw new Error(`Brak poprawnych próbek XYZ w pliku "${fileName || ''}".`);
     }
 
+    return _downsampleAndSummarizeFlightPoints(raw, fileName || 'flight_log.csv');
+  }
+
+  function _downsampleAndSummarizeFlightPoints(raw, name) {
     // Próbkowanie z zachowaniem punktów zmiany komend (max ~2000 pkt)
     const maxPts = 2000;
     let points = raw;
@@ -663,10 +667,10 @@
     }
 
     return {
-      name: fileName || 'flight_log.csv',
+      name: name || 'flight_log.csv',
       rawCount: raw.length,
       sampleCount: points.length,
-      duration: Number((raw[raw.length - 1].t - raw[0].t).toFixed(2)),
+      duration: Number(Math.max(0, raw[raw.length - 1].t - raw[0].t).toFixed(2)),
       bounds: { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] },
       points,
     };
@@ -1145,6 +1149,148 @@
       sampleStatuses,
       sampleCredits,
     };
+  }
+
+  /**
+   * Ocenia pojedynczą klatkę telemetryczną na żywo względem przeszkód oraz trasy planowanej.
+   */
+  function evaluateLiveFrame(frame, plannedPoly, panelsMap, cfg, scoringCfg) {
+    if (!frame || typeof frame !== 'object') return null;
+    const x = Number(frame.x);
+    const y = Number(frame.y);
+    const z = Number(frame.z);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
+
+    const c = normalizeConfig(cfg);
+    const sc = normalizeScoringConfig(scoringCfg);
+    const hw = (c.droneWcm / 100) / 2;
+    const hh = (c.droneHcm / 100) / 2;
+    const boxes = _panelBoxes(panelsMap, c);
+
+    let clearanceCm = null;
+    let collision = false;
+    let nearObstacle = false;
+    if (boxes.length > 0) {
+      const clrM = pointClearanceToBoxes({ x, y, z }, boxes, hw, hh);
+      clearanceCm = Number((clrM * 100.0).toFixed(1));
+      collision = clrM <= 0;
+      nearObstacle = clrM > 0 && clearanceCm < c.clearanceMarginCm;
+    }
+
+    const cb = getCageBounds(c);
+    const wb = getWorkBounds(c);
+    const inCage = x >= cb.x0 && x <= cb.x1 && y >= cb.y0 && y <= cb.y1 && z >= cb.z0 && z <= cb.z1;
+    const inWorkArea = x >= wb.x0 && x <= wb.x1 && y >= wb.y0 && y <= wb.y1 && z >= wb.z0 && z <= wb.z1;
+
+    let plannedProj = null;
+    let errCm = null;
+    let corridorStatus = null;
+    let progressPct = null;
+
+    if (plannedPoly && plannedPoly.sampled && plannedPoly.sampled.length >= 2) {
+      const proj = projectPointOntoPolyline({ x, y, z }, plannedPoly.sampled);
+      if (proj) {
+        plannedProj = proj;
+        const Rcm = sc.corridorRadiusCm;
+        errCm = Number((proj.dist * 100.0).toFixed(1));
+        if (errCm <= Rcm * 0.5) corridorStatus = 'perfect';
+        else if (errCm <= Rcm) corridorStatus = 'margin';
+        else corridorStatus = 'outside';
+        progressPct = plannedPoly.lengthM > 1e-4
+          ? Number(Math.max(0, Math.min(100, (proj.s / plannedPoly.lengthM) * 100.0)).toFixed(1))
+          : 0;
+      }
+    }
+
+    return {
+      x,
+      y,
+      z,
+      clearanceCm,
+      collision,
+      nearObstacle,
+      inCage,
+      inWorkArea,
+      plannedProj,
+      errCm,
+      corridorStatus,
+      progressPct,
+    };
+  }
+
+  /**
+   * Konwertuje nagrane próbki live do struktury logu CSV kompatybilnej z gamifikacją i odtwarzaczem.
+   */
+  function buildRecordedFlightLog(samples, name) {
+    if (!Array.isArray(samples) || samples.length < 2) {
+      throw new Error('Za mało nagranych próbek XYZ (min. 2 próbki).');
+    }
+    const valid = [];
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
+      if (!s) continue;
+      const x = Number(s.x);
+      const y = Number(s.y);
+      const z = Number(s.z);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+      const rawT = Number.isFinite(Number(s.t)) ? Number(s.t) : i * 0.03;
+      valid.push({
+        rawT,
+        x,
+        y,
+        z,
+        cmd: String(s.cmd || s.command || 'none').trim() || 'none',
+        state: String(s.state || s.flight_state || 'LIVE').trim(),
+      });
+    }
+    if (valid.length < 2) {
+      throw new Error('Za mało poprawnych próbek XYZ w nagraniu.');
+    }
+    const t0 = valid[0].rawT;
+    const normalized = valid.map(v => ({
+      t: Number(Math.max(0, v.rawT - t0).toFixed(4)),
+      x: v.x,
+      y: v.y,
+      z: v.z,
+      cmd: v.cmd,
+      state: v.state,
+    }));
+    return _downsampleAndSummarizeFlightPoints(normalized, name || 'live_recording.csv');
+  }
+
+  /**
+   * Eksportuje nagrane próbki live do formatu CSV zgodnego z parserem DroneTrack i plot_flight_data.py.
+   */
+  function exportFlightSamplesToCsv(samples) {
+    const header = 'time_rel,pos_x,pos_y,pos_z,roll,pitch,yaw,command,flight_state,gesture,battery_vbat,battery_pct';
+    if (!Array.isArray(samples) || samples.length === 0) return `${header}\n`;
+    const valid = samples.filter(s =>
+      s && Number.isFinite(Number(s.x)) && Number.isFinite(Number(s.y)) && Number.isFinite(Number(s.z))
+    );
+    if (valid.length === 0) return `${header}\n`;
+    const t0 = Number.isFinite(Number(valid[0].t)) ? Number(valid[0].t) : 0;
+    const rows = [header];
+    for (let i = 0; i < valid.length; i++) {
+      const s = valid[i];
+      const tRel = Number.isFinite(Number(s.t)) ? Math.max(0, Number(s.t) - t0) : i * 0.03;
+      const num = (v, dec) => (Number.isFinite(Number(v)) ? Number(v).toFixed(dec) : '0');
+      const esc = val => String(val || '').replace(/[\r\n,]+/g, '_');
+      rows.push([
+        tRel.toFixed(4),
+        Number(s.x).toFixed(4),
+        Number(s.y).toFixed(4),
+        Number(s.z).toFixed(4),
+        num(s.roll, 4),
+        num(s.pitch, 4),
+        num(s.yaw, 4),
+        esc(s.cmd || s.command || 'none'),
+        esc(s.state || s.flight_state || 'LIVE'),
+        esc(s.gesture || 'none'),
+        num(s.battery_vbat, 3),
+        num(s.battery_pct, 1),
+      ].join(','));
+    }
+    return `${rows.join('\n')}\n`;
   }
 
   // =========================================================================
@@ -2700,6 +2846,9 @@
     samplePlannedAtDist,
     projectPointOntoPolyline,
     scoreFlightAgainstPlan,
+    evaluateLiveFrame,
+    buildRecordedFlightLog,
+    exportFlightSamplesToCsv,
     parseFlightCsv,
     exportSTEP,
     serializeProject,

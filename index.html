@@ -1,0 +1,2390 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DroneTrack Studio — Projektant Torów 3D (Puzzle 30×30 cm | Klatka 3×3×3 m)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="./engine.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #e2e8f0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #viewport3d {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+    }
+    .cad-glass {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.8);
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.75); border-radius: 9999px; }
+    input[type="range"] { accent-color: #06b6d4; }
+    .tool-btn.active {
+      background: rgba(6, 182, 212, 0.22);
+      border-color: #06b6d4;
+      color: #67e8f9;
+    }
+    .tab-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+    }
+    @keyframes slideUpFade {
+      from { transform: translateY(10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-anim { animation: slideUpFade 0.18s ease-out forwards; }
+  </style>
+</head>
+<body class="font-sans antialiased">
+
+  <div id="viewport3d"></div>
+
+  <!-- GÓRNY PASEK NARZĘDZI -->
+  <header class="fixed top-2.5 left-2.5 right-2.5 z-20 cad-glass rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xl">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+        </svg>
+      </div>
+      <div class="hidden sm:block">
+        <div class="flex items-center gap-1.5">
+          <h1 class="font-bold text-sm tracking-tight text-white leading-none">DroneTrack <span class="text-cyan-400">Studio</span></h1>
+          <span class="text-[10px] font-mono bg-slate-800 text-cyan-300 px-1.5 py-0.5 rounded border border-slate-700">Puzzle 30×30</span>
+        </div>
+      </div>
+      <input id="projectNameInput" type="text" value="Bramka + Slalom (2.4m)" maxlength="40"
+        class="bg-slate-900/90 text-slate-100 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:border-cyan-500 w-40 sm:w-48" />
+      <select id="presetSelect" class="bg-slate-900/90 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:border-cyan-500">
+        <option value="">-- Presety torów --</option>
+        <option value="gate_slalom">Bramka + Slalom (2.4 m)</option>
+        <option value="gate_60">Bramka startowa 60×60</option>
+        <option value="corridor_alt">Tor Góra / Dół</option>
+        <option value="empty">Pusta arena 2.4×2.4 m</option>
+      </select>
+    </div>
+
+    <!-- Szybkie widoki kamery -->
+    <div class="flex items-center bg-slate-900/80 rounded-lg p-0.5 border border-slate-700/80">
+      <button data-cam="iso" class="cam-btn px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white hover:bg-slate-800">Izometria</button>
+      <button data-cam="top" class="cam-btn px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white hover:bg-slate-800">Góra (XY)</button>
+      <button data-cam="front" class="cam-btn px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white hover:bg-slate-800">Przód (XZ)</button>
+      <button data-cam="side" class="cam-btn px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white hover:bg-slate-800">Bok (YZ)</button>
+      <button data-cam="reset" class="cam-btn px-2 py-1 text-[11px] font-semibold rounded-md text-cyan-400 hover:text-cyan-300 hover:bg-slate-800 border-l border-slate-700/80 ml-0.5">Reset</button>
+    </div>
+
+    <!-- Akcje i eksport -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <div class="flex items-center bg-slate-900/80 rounded-lg p-0.5 border border-slate-700/80">
+        <button id="btnUndo" title="Cofnij (Ctrl+Z)" class="px-2 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-md disabled:opacity-30">↶</button>
+        <button id="btnRedo" title="Ponów (Ctrl+Y)" class="px-2 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-md disabled:opacity-30">↷</button>
+      </div>
+      <button id="btnClear" class="px-2.5 py-1.5 bg-slate-800/90 hover:bg-red-600/90 text-slate-300 hover:text-white border border-slate-700 rounded-lg text-xs font-medium">Wyczyść</button>
+      <button id="btnSaveJson" title="Pobierz projekt JSON" class="px-2.5 py-1.5 bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium">Zapisz JSON</button>
+      <button id="btnLoadJson" title="Wczytaj projekt JSON" class="px-2.5 py-1.5 bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium">Wczytaj JSON</button>
+      <input type="file" id="jsonFileInput" accept=".json" class="hidden" />
+      <button id="btnExportPNG" class="px-2.5 py-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-lg text-xs font-semibold">Eksport PNG</button>
+      <button id="btnExportSTEP" class="px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-semibold shadow-md">Eksport STEP (.stp)</button>
+    </div>
+  </header>
+
+  <!-- LEWY PANEL NARZĘDZI -->
+  <aside class="fixed top-16 left-2.5 bottom-12 z-20 w-56 cad-glass rounded-xl p-2.5 flex flex-col gap-2.5 overflow-y-auto shadow-2xl">
+    <div>
+      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Narzędzia budowania</div>
+      <div class="grid grid-cols-1 gap-1">
+        <button data-tool="panel" class="tool-btn active flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium hover:bg-slate-800/70">
+          <span>▭ Pojedyncza mata</span><kbd class="text-[10px] font-mono text-slate-400">1</kbd>
+        </button>
+        <button data-tool="column" class="tool-btn flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium hover:bg-slate-800/70">
+          <span>▥ Słupek (4 ściany)</span><kbd class="text-[10px] font-mono text-slate-400">2</kbd>
+        </button>
+        <button data-tool="corner" class="tool-btn flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium hover:bg-slate-800/70">
+          <span>└ Narożnik L (2 maty)</span><kbd class="text-[10px] font-mono text-slate-400">3</kbd>
+        </button>
+        <button data-tool="gate" class="tool-btn flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium hover:bg-slate-800/70">
+          <span>∏ Bramka przelotowa</span><kbd class="text-[10px] font-mono text-slate-400">4</kbd>
+        </button>
+        <button data-tool="wall" class="tool-btn flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium hover:bg-slate-800/70">
+          <span>▮ Ścianka ze stopką</span><kbd class="text-[10px] font-mono text-slate-400">5</kbd>
+        </button>
+        <div class="grid grid-cols-2 gap-1 mt-1">
+          <button data-tool="erase" class="tool-btn flex items-center justify-between px-2 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium hover:bg-red-900/40">
+            <span>✕ Gumka</span><kbd class="text-[10px] font-mono text-slate-400">X</kbd>
+          </button>
+          <button data-tool="paint" class="tool-btn flex items-center justify-between px-2 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium hover:bg-slate-800/70">
+            <span>◈ Maluj</span><kbd class="text-[10px] font-mono text-slate-400">C</kbd>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Opcje aktywnego narzędzia -->
+    <div class="border-t border-slate-700/80 pt-2">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Parametry narzędzia</div>
+
+      <div id="optPanelMode" class="space-y-1.5">
+        <div class="text-[11px] text-slate-300 flex items-center justify-between">
+          <span>Orientacja (<kbd class="font-mono text-cyan-400">R</kbd>):</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1">
+          <button data-orient="VX" class="orient-btn px-1.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-cyan-600/30 border-cyan-500 text-cyan-200">YZ (VX)</button>
+          <button data-orient="VY" class="orient-btn px-1.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-900/70 text-slate-300">XZ (VY)</button>
+          <button data-orient="H" class="orient-btn px-1.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-900/70 text-slate-300">Poz. (H)</button>
+        </div>
+      </div>
+
+      <div id="optPrefabCommon" class="hidden space-y-1.5">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-300">Wysokość (moduły):</span>
+          <span id="prefabHeightVal" class="font-mono text-cyan-300">4 (1.20m)</span>
+        </div>
+        <input id="prefabHeightInput" type="range" min="1" max="8" value="4" class="w-full" />
+        <div id="optWallLen" class="hidden space-y-1">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-300">Długość ścianki:</span>
+            <span id="wallLenVal" class="font-mono text-cyan-300">3 (0.90m)</span>
+          </div>
+          <input id="wallLenInput" type="range" min="1" max="8" value="3" class="w-full" />
+        </div>
+        <button id="btnRotateTool" class="w-full py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-[11px] font-medium">↻ Obróć (<kbd class="font-mono text-cyan-400">R</kbd>)</button>
+      </div>
+
+      <div id="optGate" class="hidden space-y-1.5 text-[11px]">
+        <div class="grid grid-cols-3 gap-1">
+          <label class="flex flex-col text-[10px] text-slate-400">Szer. [×30]
+            <input id="gateOpenW" type="number" min="1" max="6" value="2" class="bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-white" />
+          </label>
+          <label class="flex flex-col text-[10px] text-slate-400">Wys. [×30]
+            <input id="gateOpenH" type="number" min="1" max="6" value="2" class="bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-white" />
+          </label>
+          <label class="flex flex-col text-[10px] text-slate-400">Próg [×30]
+            <input id="gateBaseH" type="number" min="0" max="4" value="1" class="bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-white" />
+          </label>
+        </div>
+        <button id="btnRotateGate" class="w-full py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-[11px] font-medium">↻ Oś bramy (<kbd class="font-mono text-cyan-400">R</kbd>)</button>
+      </div>
+
+      <!-- Poziom Z -->
+      <div class="mt-2 pt-2 border-t border-slate-800 space-y-1">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-300">Poziom Z (<kbd class="font-mono text-cyan-400">Q/E</kbd>):</span>
+          <span id="zLockVal" class="font-mono text-cyan-300">Auto</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="btnZDown" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded text-xs border border-slate-700">-</button>
+          <button id="btnZAuto" class="flex-1 py-0.5 bg-slate-800 hover:bg-slate-700 rounded text-[11px] border border-slate-700">Auto</button>
+          <button id="btnZUp" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded text-xs border border-slate-700">+</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kolor pianki -->
+    <div class="border-t border-slate-700/80 pt-2">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Kolor maty (puzzle)</div>
+      <div id="colorPalette" class="grid grid-cols-6 gap-1.5"></div>
+    </div>
+
+    <!-- Skróty -->
+    <div class="border-t border-slate-700/80 pt-2 text-[10px] text-slate-400 leading-relaxed mt-auto">
+      <strong class="text-slate-300">Sterowanie 3D:</strong><br/>
+      • LPM: postaw / zaznacz<br/>
+      • PPM na matę: usuń (w bud.)<br/>
+      • Prawy drag: obrót kamery<br/>
+      • Scroll: zoom | ŚPM: przesuw<br/>
+      • <kbd class="font-mono text-cyan-400">R</kbd>: obrót, <kbd class="font-mono text-cyan-400">Q/E</kbd>: piętro Z
+    </div>
+  </aside>
+
+  <!-- PRAWY PANEL ANALITYCZNY -->
+  <aside class="fixed top-16 right-2.5 bottom-12 z-20 w-80 cad-glass rounded-xl p-3 flex flex-col gap-2.5 overflow-hidden shadow-2xl">
+    <div class="grid grid-cols-4 gap-1 bg-slate-900/80 p-1 rounded-lg border border-slate-700/80 shrink-0">
+      <button data-tab="bom" class="tab-btn active py-1 rounded text-[11px] font-semibold">BOM</button>
+      <button data-tab="cage" class="tab-btn py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white">Klatka</button>
+      <button data-tab="logs" class="tab-btn py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white">Logi CSV</button>
+      <button data-tab="flight" class="tab-btn py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white">Trasa 3D</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto pr-0.5 space-y-3">
+      <!-- ZAKŁADKA BOM & STABILNOŚĆ -->
+      <div id="tab-bom" class="tab-pane space-y-2.5">
+        <div id="stabilityBanner" class="p-2 rounded-lg border text-xs bg-emerald-950/50 border-emerald-700/60 text-emerald-200">
+          Konstrukcja stabilna
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400 uppercase">Łącznie mat 30×30</div>
+            <div id="bomTotalMats" class="text-lg font-bold font-mono text-white">0 szt.</div>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400 uppercase">Łączenia puzzli</div>
+            <div id="bomJoints" class="text-xs font-mono text-cyan-300 mt-1">90°: 0 | 180°: 0</div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2 text-xs space-y-1">
+          <div class="flex justify-between"><span class="text-slate-400">Gabaryt toru (X×Y×Z):</span><span id="bomDims" class="font-mono text-slate-100">0.00×0.00×0.00 m</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Orientacje (VX / VY / H):</span><span id="bomTypes" class="font-mono text-slate-200">0 / 0 / 0</span></div>
+        </div>
+
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Zestawienie wg kolorów</div>
+          <div id="bomColorList" class="space-y-1"></div>
+        </div>
+      </div>
+
+      <!-- ZAKŁADKA KLATKA & PIANKA -->
+      <div id="tab-cage" class="tab-pane hidden space-y-3 text-xs">
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 space-y-2">
+          <div class="font-semibold text-cyan-300">Grubość maty piankowej (T)</div>
+          <div class="flex items-center gap-2">
+            <input id="thicknessSlider" type="range" min="5" max="30" step="1" value="20" class="flex-1" />
+            <span id="thicknessVal" class="font-mono font-bold text-white w-14 text-right">20 mm</span>
+          </div>
+          <p class="text-[11px] text-slate-400">Zmiana T na żywo aktualizuje modele 3D, obliczenia prześwitów oraz eksport STEP.</p>
+        </div>
+
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 space-y-2">
+          <div class="font-semibold text-cyan-300">Klatka OptiTrack [m] (Z-up)</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <label class="flex flex-col text-[10px] text-slate-400">Szer. X
+              <input id="cfgCageW" type="number" step="0.1" min="1.5" max="8" value="3.0" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-xs text-white" />
+            </label>
+            <label class="flex flex-col text-[10px] text-slate-400">Głęb. Y
+              <input id="cfgCageD" type="number" step="0.1" min="1.5" max="8" value="3.0" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-xs text-white" />
+            </label>
+            <label class="flex flex-col text-[10px] text-slate-400">Wys. Z
+              <input id="cfgCageH" type="number" step="0.1" min="1.5" max="6" value="3.0" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-xs text-white" />
+            </label>
+          </div>
+          <div class="font-semibold text-cyan-300 pt-1">Strefa robocza [pola × 30 cm]</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <label class="flex flex-col text-[10px] text-slate-400">Pola X (2.4m)
+              <input id="cfgWorkNx" type="number" min="2" max="20" value="8" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-xs text-white" />
+            </label>
+            <label class="flex flex-col text-[10px] text-slate-400">Pola Y (2.4m)
+              <input id="cfgWorkNy" type="number" min="2" max="20" value="8" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-xs text-white" />
+            </label>
+            <label class="flex flex-col text-[10px] text-slate-400">Piętra Z
+              <input id="cfgWorkNz" type="number" min="2" max="16" value="8" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-xs text-white" />
+            </label>
+          </div>
+          <div class="font-semibold text-cyan-300 pt-1">Środek klatki w OptiTrack [m]</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <label class="flex flex-col text-[10px] text-slate-400">Origin X [m]
+              <input id="cfgOriginX" type="number" step="0.05" value="0.0" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-xs text-white" />
+            </label>
+            <label class="flex flex-col text-[10px] text-slate-400">Origin Y [m]
+              <input id="cfgOriginY" type="number" step="0.05" value="0.0" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-xs text-white" />
+            </label>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="chkShowHoverPlane" type="checkbox" checked class="rounded" />
+            <span>Płaszczyzna zawisu Crazyflie (Z = 0.50 m)</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="chkShowStability" type="checkbox" checked class="rounded" />
+            <span>Podświetlaj brak podparcia 90° i lewitacje</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- ZAKŁADKA LOGI LOTU CSV -->
+      <div id="tab-logs" class="tab-pane hidden space-y-2.5 text-xs">
+        <button id="btnLoadCsv" class="w-full py-2 bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/60 text-cyan-200 rounded-lg font-semibold">
+          📂 Wczytaj flight_session_*.csv
+        </button>
+        <input type="file" id="csvFileInput" accept=".csv" multiple class="hidden" />
+
+        <button id="btnCenterCageToLogs" class="w-full py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-[11px] font-medium disabled:opacity-40" disabled>
+          🎯 Dopasuj środek klatki do logów
+        </button>
+
+        <div id="csvLogsList" class="space-y-2">
+          <p class="text-[11px] text-slate-500 italic">Wczytaj jeden lub kilka plików CSV z `flight_logs/`, aby sprawdzić jak trasy mieszczą się w torze przeszkód i klatce.</p>
+        </div>
+      </div>
+
+      <!-- ZAKŁADKA TRASA TESTOWA 3D & CRAZYFLIE -->
+      <div id="tab-flight" class="tab-pane hidden space-y-2.5 text-xs">
+        <div class="grid grid-cols-2 gap-1">
+          <button data-tool="start" class="tool-btn py-1.5 px-2 rounded border border-slate-700 font-medium text-[11px] hover:bg-slate-800">🟢 Start</button>
+          <button data-tool="waypoint" class="tool-btn py-1.5 px-2 rounded border border-slate-700 font-medium text-[11px] hover:bg-slate-800">🔵 Punkt</button>
+          <button data-tool="finish" class="tool-btn py-1.5 px-2 rounded border border-slate-700 font-medium text-[11px] hover:bg-slate-800">🏁 Meta</button>
+          <button data-tool="path_edit" class="tool-btn py-1.5 px-2 rounded border border-slate-700 font-medium text-[11px] hover:bg-slate-800">✋ Przesuń</button>
+        </div>
+
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="flex justify-between items-center">
+            <span class="text-slate-400">Wysokość stawiania Z:</span>
+            <span id="pathHeightVal" class="font-mono text-cyan-300">0.55 m</span>
+          </div>
+          <input id="pathHeightSlider" type="range" min="0.15" max="2.20" step="0.05" value="0.55" class="w-full" />
+          <div class="flex items-center justify-between gap-1 pt-0.5">
+            <div class="flex gap-1">
+              <button data-zpreset="0.50" class="path-z-preset px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-[10px] font-mono text-slate-300">0.50m</button>
+              <button data-zpreset="0.60" class="path-z-preset px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-[10px] font-mono text-slate-300">0.60m</button>
+              <button data-zpreset="1.00" class="path-z-preset px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-[10px] font-mono text-slate-300">1.00m</button>
+            </div>
+            <label class="flex items-center gap-1 cursor-pointer text-[10px] text-slate-300">
+              <input id="chkPathSnap" type="checkbox" checked class="rounded" />
+              <span>Siatka 15cm</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Geometria i auto-planer 3D</div>
+          <div class="grid grid-cols-2 gap-1 bg-slate-950/70 p-0.5 rounded-md border border-slate-800">
+            <button id="btnModeSmooth" class="py-1 px-1.5 rounded text-[11px] font-semibold bg-cyan-600/30 border border-cyan-500 text-cyan-200">〰 Płynna 3D</button>
+            <button id="btnModeAxial" class="py-1 px-1.5 rounded text-[11px] font-semibold border border-transparent text-slate-400 hover:text-white">∟ Osiowa (Gesty)</button>
+          </div>
+          <div class="flex gap-1.5 pt-0.5">
+            <button id="btnAutoPlan" title="Automatycznie wyznacza bezkolizyjną trasę A* 3D przez ustawione punkty z uwzględnieniem wymiarów drona i marginesu." class="flex-1 py-1.5 px-2 bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white rounded-lg font-semibold shadow-md">✨ Wyznacz trasę (A* 3D)</button>
+            <button id="btnClearPath" class="px-2.5 py-1.5 bg-slate-800 hover:bg-red-700/80 border border-slate-700 rounded-lg text-slate-300">Wyczyść</button>
+          </div>
+          <p class="text-[10px] text-slate-400 leading-snug">Omija przeszkody z uwzględnieniem gabarytu i marginesu drona, przechodząc przez punkty pośrednie.</p>
+        </div>
+
+        <div id="pathEvalBox" class="bg-slate-900/80 border border-slate-800 rounded-lg p-2 space-y-1">
+          <div class="flex justify-between"><span class="text-slate-400">Długość trasy:</span><span id="pathLenVal" class="font-mono text-white">0.00 m</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Szac. czas lotu:</span><span id="pathTimeVal" class="font-mono text-cyan-300">0.0 s</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Min. prześwit:</span><span id="pathClearVal" class="font-mono text-slate-300">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Status kolizji:</span><span id="pathStatusVal" class="font-semibold text-slate-300">Brak trasy</span></div>
+        </div>
+
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Punkty trasy (X / Y / Z [m])</span>
+            <span id="wpCountBadge" class="text-[10px] font-mono text-slate-400">0 pkt</span>
+          </div>
+          <div id="waypointList" class="space-y-1 max-h-44 overflow-y-auto pr-0.5"></div>
+        </div>
+
+        <div id="commandPlanBox" class="bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Sekwencja komend i gestów</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <label class="flex flex-col text-[10px] text-slate-400">Przód drona
+              <select id="pathHeadingSelect" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-white font-mono">
+                <option value="+Y">+Y (OptiTrack)</option>
+                <option value="+X">+X (OptiTrack)</option>
+                <option value="-Y">-Y (OptiTrack)</option>
+                <option value="-X">-X (OptiTrack)</option>
+              </select>
+            </label>
+            <label class="flex flex-col text-[10px] text-slate-400">Prędkość [m/s]
+              <input id="pathSpeedInput" type="number" min="0.05" max="2.00" step="0.05" value="0.15" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-white font-mono" />
+            </label>
+          </div>
+          <div id="commandPlanNote" class="text-[10px] text-amber-300/90 hidden">Podgląd orientacyjny — przełącz na tryb „Osiowa (Gesty)” dla dokładnej sekwencji.</div>
+          <div id="commandPlanList" class="space-y-1 max-h-36 overflow-y-auto pr-0.5"></div>
+        </div>
+
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
+            <span>Symulacja przelotu</span>
+            <span id="simTimeVal" class="font-mono text-cyan-300 normal-case">0.0 / 0.0 s</span>
+          </div>
+          <div class="flex gap-1">
+            <button id="btnSimFlight" class="flex-1 py-1.5 bg-emerald-600/80 hover:bg-emerald-500 text-white rounded-lg font-semibold text-[11px]">▶ Symuluj</button>
+            <button id="btnSimStop" title="Zatrzymaj i resetuj" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-slate-200 text-[11px]">⏹</button>
+            <select id="simSpeedSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-1.5 text-[11px] font-mono text-slate-200">
+              <option value="1">1×</option>
+              <option value="2" selected>2×</option>
+              <option value="4">4×</option>
+            </select>
+          </div>
+          <input id="simProgressSlider" type="range" min="0" max="1000" value="0" class="w-full" />
+          <div id="simPosVal" class="text-[10px] font-mono text-slate-400 text-right">Pozycja: --</div>
+        </div>
+
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Gabaryt drona (Crazyflie + markery)</div>
+          <div class="grid grid-cols-3 gap-1">
+            <label class="flex flex-col text-[10px] text-slate-400">Szer [cm]
+              <input id="cfgDroneW" type="number" min="5" max="60" value="15" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-white" />
+            </label>
+            <label class="flex flex-col text-[10px] text-slate-400">Wys [cm]
+              <input id="cfgDroneH" type="number" min="3" max="40" value="7" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-white" />
+            </label>
+            <label class="flex flex-col text-[10px] text-slate-400">Marg. [cm]
+              <input id="cfgMargin" type="number" min="0" max="40" value="10" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-white" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- DOLNY PASEK STATUSU -->
+  <footer class="fixed bottom-2.5 left-2.5 right-2.5 z-20 cad-glass rounded-lg px-3 py-1.5 flex items-center justify-between text-[11px] text-slate-300">
+    <div id="hudCoords" class="font-mono">OptiTrack Z-up | Klatka: 3.0×3.0×3.0 m | Robocza: 2.4×2.4 m</div>
+    <div id="hudHover" class="font-mono text-cyan-300">Wskaż podłogę lub matę...</div>
+  </footer>
+
+  <!-- TOAST -->
+  <div id="toastContainer" class="fixed bottom-14 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-1.5 pointer-events-none"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const E = window.DroneTrackEngine;
+    const UNIT = E.UNIT;
+    const LOG_COLORS = ['#38bdf8', '#f472b6', '#a78bfa', '#34d399', '#fbbf24', '#fb7185'];
+
+    // =========================================================================
+    // STAN APLIKACJI
+    // =========================================================================
+    const state = {
+      name: 'Bramka + Slalom (2.4m)',
+      config: E.normalizeConfig(E.DEFAULT_CONFIG),
+      panels: new Map(), // key -> { type, ix, iy, iz, colorId, mesh, edges }
+      analysis: null,
+
+      activeTool: 'panel', // panel | column | corner | gate | wall | erase | paint | start | waypoint | finish | path_edit
+      panelOrient: 'VX',   // VX | VY | H
+      zLock: null,         // null (Auto) lub 0..workNz
+      prefabRot: 0,        // 0..3 dla narożnika, 0/1 dla osi bramy/ścianki
+      prefabHeight: 4,
+      wallLen: 3,
+      gateOpenW: 2,
+      gateOpenH: 2,
+      gateBaseH: 1,
+      activeColor: 'blue',
+
+      showHoverPlane: true,
+      showStability: true,
+
+      pathHeightM: 0.55,
+      pathSnapGrid: true,
+      pathMode: 'smooth',   // 'smooth' | 'axial'
+      pathHeading: '+Y',    // '+Y' | '+X' | '-Y' | '-X'
+      pathSpeedMs: 0.15,
+      pathStart: null,
+      pathWaypoints: [],
+      pathFinish: null,
+      plannedPoly: null,
+      plannedEval: null,
+      plannedCmds: null,
+      selectedWp: null,     // { kind: 'start'|'wp'|'finish', wpIndex: number }
+      draggingWp: null,
+      simPlaying: false,
+      simDistM: 0,
+      simSpeedMult: 2,
+
+      csvLogs: [], // [{ id, name, color, visible, data, eval }]
+
+      history: [],
+      historyIdx: -1,
+    };
+
+    // =========================================================================
+    // SCENA THREE.JS
+    // =========================================================================
+    const container = document.getElementById('viewport3d');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.04, 80);
+    camera.position.set(2.9, 2.5, 3.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI / 2 - 0.015;
+    controls.minDistance = 0.8;
+    controls.maxDistance = 18;
+    controls.target.set(0, 0.65, 0);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.68));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.92);
+    dirLight.position.set(4.5, 7.5, 5.0);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 0.5;
+    dirLight.shadow.camera.far = 22;
+    const dSh = 3.5;
+    dirLight.shadow.camera.left = -dSh;
+    dirLight.shadow.camera.right = dSh;
+    dirLight.shadow.camera.top = dSh;
+    dirLight.shadow.camera.bottom = -dSh;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.25);
+    fillLight.position.set(-4, 3, -4);
+    scene.add(fillLight);
+
+    const arenaGroup = new THREE.Group();
+    const panelsGroup = new THREE.Group();
+    const ghostGroup = new THREE.Group();
+    const pathGroup = new THREE.Group();
+    const csvGroup = new THREE.Group();
+    const droneGroup = new THREE.Group();
+    scene.add(arenaGroup, panelsGroup, ghostGroup, pathGroup, csvGroup, droneGroup);
+
+    function disableRaycast(obj) {
+      obj.raycast = () => {};
+      if (obj.children) obj.children.forEach(disableRaycast);
+    }
+
+    // Materiały mat piankowych
+    const foamMaterials = {};
+    E.FOAM_COLORS.forEach(c => {
+      foamMaterials[c.id] = new THREE.MeshStandardMaterial({
+        color: c.hex,
+        roughness: 0.68,
+        metalness: 0.05,
+      });
+    });
+
+    const edgeMatNormal = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.5 });
+    const edgeMatFloat = new THREE.LineBasicMaterial({ color: 0xef4444 });
+    const edgeMatUnbraced = new THREE.LineBasicMaterial({ color: 0xf59e0b });
+
+    const ghostMatOk = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.42, depthWrite: false });
+    const ghostMatBad = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.45, depthWrite: false });
+
+    let floorHitMesh = null;
+    let hoverPlaneMesh = null;
+
+    function createTextSprite(text, colorCss = '#94a3b8') {
+      const cnv = document.createElement('canvas');
+      cnv.width = 256;
+      cnv.height = 64;
+      const ctx = cnv.getContext('2d');
+      ctx.font = '700 24px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(11, 17, 32, 0.9)';
+      ctx.strokeText(text, 128, 32);
+      ctx.fillStyle = colorCss;
+      ctx.fillText(text, 128, 32);
+      const tex = new THREE.CanvasTexture(cnv);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      sp.scale.set(0.65, 0.16, 1);
+      sp.raycast = () => {};
+      return sp;
+    }
+
+    function disposeGroup(grp) {
+      while (grp.children.length > 0) {
+        const obj = grp.children[0];
+        grp.remove(obj);
+        obj.traverse(ch => {
+          if (ch.geometry && !ch.userData?.sharedGeo) ch.geometry.dispose();
+          if (ch.material && !ch.userData?.sharedMat) {
+            const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+            mats.forEach(m => {
+              if (m.map) m.map.dispose();
+              m.dispose();
+            });
+          }
+        });
+      }
+    }
+
+    function buildArenaScene() {
+      disposeGroup(arenaGroup);
+      const cfg = state.config;
+      const wb = E.getWorkBounds(cfg);
+      const cb = E.getCageBounds(cfg);
+
+      // 1. Zewnętrzna podłoga klatki (3×3 m) — ciemniejsza strefa buforowa
+      const cageFloorGeo = new THREE.PlaneGeometry(cfg.cageW, cfg.cageD);
+      const cageFloorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.95 });
+      const cageFloor = new THREE.Mesh(cageFloorGeo, cageFloorMat);
+      cageFloor.rotation.x = -Math.PI / 2;
+      const [cfx, cfy, cfz] = E.otToThree(cfg.originX, cfg.originY, -0.002);
+      cageFloor.position.set(cfx, cfy, cfz);
+      cageFloor.receiveShadow = true;
+      cageFloor.raycast = () => {};
+      arenaGroup.add(cageFloor);
+
+      // Szkielet klatki 3.0 × 3.0 × 3.0 m
+      const cageWire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(cfg.cageW, cfg.cageH, cfg.cageD)),
+        new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.85 })
+      );
+      const [cx3, cy3, cz3] = E.otToThree(cfg.originX, cfg.originY, cfg.cageH / 2);
+      cageWire.position.set(cx3, cy3, cz3);
+      cageWire.raycast = () => {};
+      arenaGroup.add(cageWire);
+
+      // 2. Podłoga robocza (2.4 × 2.4 m) z szachownicą 30×30 cm
+      const tileCnv = document.createElement('canvas');
+      tileCnv.width = 128;
+      tileCnv.height = 128;
+      const tctx = tileCnv.getContext('2d');
+      tctx.fillStyle = '#1e293b';
+      tctx.fillRect(0, 0, 128, 128);
+      tctx.fillStyle = '#273549';
+      tctx.fillRect(0, 0, 64, 64);
+      tctx.fillRect(64, 64, 64, 64);
+      tctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      tctx.lineWidth = 2;
+      tctx.strokeRect(0, 0, 64, 64);
+      tctx.strokeRect(64, 64, 64, 64);
+
+      const workTex = new THREE.CanvasTexture(tileCnv);
+      workTex.wrapS = THREE.RepeatWrapping;
+      workTex.wrapT = THREE.RepeatWrapping;
+      workTex.repeat.set(cfg.workNx / 2, cfg.workNy / 2);
+      workTex.anisotropy = 8;
+
+      const workFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(wb.w, wb.d),
+        new THREE.MeshStandardMaterial({ map: workTex, roughness: 0.85 })
+      );
+      workFloor.rotation.x = -Math.PI / 2;
+      const [wfx, wfy, wfz] = E.otToThree(cfg.originX, cfg.originY, 0);
+      workFloor.position.set(wfx, wfy, wfz);
+      workFloor.receiveShadow = true;
+      workFloor.userData = { isFloor: true };
+      floorHitMesh = workFloor;
+      arenaGroup.add(workFloor);
+
+      // Obramowanie przestrzeni roboczej
+      const workBorder = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(wb.w, 0.008, wb.d)),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+      );
+      workBorder.position.set(wfx, 0.004, wfz);
+      workBorder.raycast = () => {};
+      arenaGroup.add(workBorder);
+
+      // 3. Osie OptiTrack (Z-up) w punkcie (0, 0, 0)
+      const o3 = new THREE.Vector3(...E.otToThree(0, 0, 0.01));
+      const axLen = 0.55;
+      const axX = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), o3, axLen, 0xef4444, 0.09, 0.045);
+      const axY = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), o3, axLen, 0x22c55e, 0.09, 0.045);
+      const axZ = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), o3, axLen, 0x38bdf8, 0.09, 0.045);
+      disableRaycast(axX); disableRaycast(axY); disableRaycast(axZ);
+      arenaGroup.add(axX, axY, axZ);
+
+      const originDot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.03, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      originDot.position.copy(o3);
+      originDot.raycast = () => {};
+      arenaGroup.add(originDot);
+
+      const lx = createTextSprite('+X', '#f87171');
+      lx.position.set(axLen + 0.14, 0.08, 0);
+      const ly = createTextSprite('+Y', '#4ade80');
+      ly.position.set(0, 0.08, -(axLen + 0.14));
+      const lz = createTextSprite('+Z', '#7dd3fc');
+      lz.position.set(0, axLen + 0.14, 0);
+      arenaGroup.add(lx, ly, lz);
+
+      // Etykiety klatki
+      const cageLbl = createTextSprite(`Klatka ${cfg.cageW.toFixed(1)}×${cfg.cageD.toFixed(1)}×${cfg.cageH.toFixed(1)}m`, '#64748b');
+      const [clx, cly, clz] = E.otToThree(cb.x1 - 0.5, cb.y1, cfg.cageH + 0.12);
+      cageLbl.position.set(clx, cly, clz);
+      arenaGroup.add(cageLbl);
+
+      // 4. Płaszczyzna referencyjna wysokości zawisu (Z = 0.50 m)
+      hoverPlaneMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(wb.w, wb.d),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
+      );
+      hoverPlaneMesh.rotation.x = -Math.PI / 2;
+      hoverPlaneMesh.position.set(wfx, cfg.hoverHeightM, wfz);
+      hoverPlaneMesh.visible = state.showHoverPlane;
+      hoverPlaneMesh.raycast = () => {};
+      arenaGroup.add(hoverPlaneMesh);
+
+      document.getElementById('hudCoords').textContent =
+        `OptiTrack Z-up | Klatka: ${cfg.cageW.toFixed(1)}×${cfg.cageD.toFixed(1)}×${cfg.cageH.toFixed(1)} m | ` +
+        `Robocza: ${(wb.w).toFixed(1)}×${(wb.d).toFixed(1)} m (T=${cfg.thicknessMm}mm)`;
+    }
+
+    function buildDroneMesh() {
+      disposeGroup(droneGroup);
+      const cfg = state.config;
+      const w = cfg.droneWcm / 100;
+      const h = cfg.droneHcm / 100;
+
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 0.45, h * 0.55, w * 0.45),
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.3, roughness: 0.4 })
+      );
+      droneGroup.add(body);
+
+      const cage = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, w)),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8 })
+      );
+      droneGroup.add(cage);
+
+      const rPos = w * 0.36;
+      const rGeo = new THREE.CylinderGeometry(w * 0.22, w * 0.22, 0.008, 16);
+      const rMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55 });
+      [[-rPos, -rPos], [rPos, -rPos], [-rPos, rPos], [rPos, rPos]].forEach(([rx, rz]) => {
+        const rot = new THREE.Mesh(rGeo, rMat);
+        rot.position.set(rx, h * 0.32, rz);
+        droneGroup.add(rot);
+      });
+      // Wskaźnik przodu drona (+Z lokalne)
+      const noseGeo = new THREE.ConeGeometry(w * 0.12, w * 0.28, 12);
+      noseGeo.rotateX(Math.PI / 2);
+      const nose = new THREE.Mesh(noseGeo, new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+      nose.position.set(0, 0, w * 0.38);
+      droneGroup.add(nose);
+      disableRaycast(droneGroup);
+      droneGroup.visible = false;
+    }
+
+    // =========================================================================
+    // ZARZĄDZANIE MATAMI PUZZLI (FACE-GRID)
+    // =========================================================================
+    function createPanelMesh(panel) {
+      const box = E.panelBoxOt(panel, state.config);
+      const geo = new THREE.BoxGeometry(box.sx, box.sz, box.sy); // Three.js: X=sx, Y=sz, Z=sy
+      const mat = foamMaterials[panel.colorId] || foamMaterials.blue;
+      const mesh = new THREE.Mesh(geo, mat);
+      const [tx, ty, tz] = E.otToThree(box.cx, box.cy, box.cz);
+      mesh.position.set(tx, ty, tz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      const key = E.panelKey(panel.type, panel.ix, panel.iy, panel.iz);
+      mesh.userData = { isPanel: true, key, panel: { ...panel }, sharedMat: true };
+
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMatNormal);
+      edges.userData = { sharedMat: true };
+      edges.raycast = () => {};
+      mesh.add(edges);
+      return { mesh, edges };
+    }
+
+    function rebuildAllPanelMeshes() {
+      disposeGroup(panelsGroup);
+      state.panels.forEach(p => {
+        const { mesh, edges } = createPanelMesh(p);
+        p.mesh = mesh;
+        p.edges = edges;
+        panelsGroup.add(mesh);
+      });
+      refreshAnalysisAndUI();
+    }
+
+    function applyPanelBatch(ops, recordHistory = true) {
+      let changed = false;
+      for (const op of ops) {
+        const key = E.panelKey(op.type, op.ix, op.iy, op.iz);
+        if (op.action === 'add') {
+          if (!E.isValidPanel(op.type, op.ix, op.iy, op.iz, state.config)) continue;
+          if (state.panels.has(key)) continue;
+          const p = { type: op.type, ix: op.ix, iy: op.iy, iz: op.iz, colorId: op.colorId || state.activeColor };
+          const { mesh, edges } = createPanelMesh(p);
+          p.mesh = mesh;
+          p.edges = edges;
+          state.panels.set(key, p);
+          panelsGroup.add(mesh);
+          changed = true;
+        } else if (op.action === 'remove') {
+          const ex = state.panels.get(key);
+          if (ex) {
+            panelsGroup.remove(ex.mesh);
+            ex.mesh.geometry.dispose();
+            ex.edges.geometry.dispose();
+            state.panels.delete(key);
+            changed = true;
+          }
+        } else if (op.action === 'paint') {
+          const ex = state.panels.get(key);
+          if (ex && ex.colorId !== op.colorId) {
+            ex.colorId = op.colorId;
+            ex.mesh.material = foamMaterials[op.colorId] || foamMaterials.blue;
+            changed = true;
+          }
+        }
+      }
+      if (changed) {
+        if (recordHistory) pushHistory();
+        refreshAnalysisAndUI();
+      }
+      return changed;
+    }
+
+    function refreshAnalysisAndUI() {
+      const an = E.analyzeStructure(state.panels, state.config);
+      state.analysis = an;
+
+      state.panels.forEach((p, key) => {
+        if (!p.edges) return;
+        if (state.showStability && an.floatingKeys.has(key)) {
+          p.edges.material = edgeMatFloat;
+        } else if (state.showStability && an.unbracedKeys.has(key)) {
+          p.edges.material = edgeMatUnbraced;
+        } else {
+          p.edges.material = edgeMatNormal;
+        }
+      });
+
+      // Aktualizacja BOM
+      document.getElementById('bomTotalMats').textContent = `${an.totalMats} szt.`;
+      document.getElementById('bomJoints').textContent = `90°: ${an.joints90} | 180°: ${an.joints180}`;
+      document.getElementById('bomTypes').textContent = `${an.countVX} / ${an.countVY} / ${an.countH}`;
+
+      if (an.boundsOt) {
+        const dx = an.boundsOt.max[0] - an.boundsOt.min[0];
+        const dy = an.boundsOt.max[1] - an.boundsOt.min[1];
+        const dz = an.boundsOt.max[2] - an.boundsOt.min[2];
+        document.getElementById('bomDims').textContent = `${dx.toFixed(2)}×${dy.toFixed(2)}×${dz.toFixed(2)} m`;
+      } else {
+        document.getElementById('bomDims').textContent = '0.00×0.00×0.00 m';
+      }
+
+      const banner = document.getElementById('stabilityBanner');
+      if (an.totalMats === 0) {
+        banner.className = 'p-2 rounded-lg border text-xs bg-slate-900/70 border-slate-700 text-slate-300';
+        banner.textContent = 'Pusta przestrzeń robocza (2.4 × 2.4 m)';
+      } else if (an.floatingKeys.size > 0) {
+        banner.className = 'p-2 rounded-lg border text-xs bg-red-950/60 border-red-600/70 text-red-200';
+        banner.textContent = `⚠ Lewitujące maty: ${an.floatingKeys.size} szt. (brak podparcia do podłogi)`;
+      } else if (an.unbracedKeys.size > 0) {
+        banner.className = 'p-2 rounded-lg border text-xs bg-amber-950/60 border-amber-600/70 text-amber-200';
+        banner.textContent = `⚠ Brak podparcia 90°: ${an.unbracedKeys.size} szt. (dodaj narożnik lub stopkę)`;
+      } else {
+        banner.className = 'p-2 rounded-lg border text-xs bg-emerald-950/50 border-emerald-700/60 text-emerald-200';
+        banner.textContent = `✓ Konstrukcja stabilna (${an.joints90} łączeń 90°)`;
+      }
+
+      const cList = document.getElementById('bomColorList');
+      cList.innerHTML = '';
+      E.FOAM_COLORS.forEach(c => {
+        const cnt = an.byColor[c.id] || 0;
+        if (cnt > 0) {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between px-2 py-1 rounded bg-slate-900/70 border border-slate-800 text-xs';
+          row.innerHTML = `
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-sm" style="background:${c.css}"></span>
+              <span class="text-slate-200">${c.name}</span>
+            </div>
+            <span class="font-mono font-semibold text-white">${cnt} szt.</span>
+          `;
+          cList.appendChild(row);
+        }
+      });
+      if (an.totalMats === 0) {
+        cList.innerHTML = '<p class="text-[11px] text-slate-500 italic">Kliknij na siatkę 3D, aby układać maty 30×30 cm.</p>';
+      }
+
+      rebuildTestPath3D();
+      recheckCsvLogs();
+    }
+
+    // =========================================================================
+    // HISTORIA UNDO / REDO
+    // =========================================================================
+    function getCurrentPathObj() {
+      return E.normalizePath({
+        mode: state.pathMode,
+        heading: state.pathHeading,
+        speedMs: state.pathSpeedMs,
+        start: state.pathStart,
+        waypoints: state.pathWaypoints,
+        finish: state.pathFinish,
+      });
+    }
+
+    function snapshotState() {
+      const panels = [];
+      state.panels.forEach(p => panels.push({ type: p.type, ix: p.ix, iy: p.iy, iz: p.iz, colorId: p.colorId }));
+      return JSON.stringify({
+        panels,
+        path: getCurrentPathObj(),
+      });
+    }
+
+    function pushHistory() {
+      const snap = snapshotState();
+      if (state.history[state.historyIdx] === snap) return;
+      state.history = state.history.slice(0, state.historyIdx + 1);
+      state.history.push(snap);
+      if (state.history.length > 40) state.history.shift();
+      state.historyIdx = state.history.length - 1;
+      updateHistoryBtns();
+    }
+
+    function restoreHistoryAt(idx) {
+      const raw = JSON.parse(state.history[idx] || '{}');
+      const arr = Array.isArray(raw) ? raw : (raw.panels || []);
+      state.panels.clear();
+      arr.forEach(p => state.panels.set(E.panelKey(p.type, p.ix, p.iy, p.iz), p));
+      if (raw && !Array.isArray(raw) && raw.path) {
+        const np = E.normalizePath(raw.path);
+        state.pathMode = np.mode;
+        state.pathHeading = np.heading;
+        state.pathSpeedMs = np.speedMs;
+        state.pathStart = np.start;
+        state.pathWaypoints = np.waypoints;
+        state.pathFinish = np.finish;
+        state.selectedWp = null;
+        syncPathControlsUI();
+      }
+      rebuildAllPanelMeshes();
+      updateHistoryBtns();
+    }
+
+    function updateHistoryBtns() {
+      document.getElementById('btnUndo').disabled = state.historyIdx <= 0;
+      document.getElementById('btnRedo').disabled = state.historyIdx >= state.history.length - 1;
+    }
+
+    // =========================================================================
+    // RAYCASTING & GHOST PREVIEW
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    let currentPreview = null; // { mode, items, valid, hitKey, pathPt, hitWp }
+    let waypointHitMeshes = [];
+
+    const pathMatSafe = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const pathMatNear = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+    const pathMatCol = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const wpMatMap = {
+      start: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
+      finish: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+      wp: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+      wpAuto: new THREE.MeshBasicMaterial({ color: 0xa78bfa }),
+    };
+
+    function clearGhost() {
+      disposeGroup(ghostGroup);
+      currentPreview = null;
+    }
+
+    function setPointerNDC(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+    }
+
+    function intersectHorizontalZ(clientX, clientY, zOt) {
+      setPointerNDC(clientX, clientY);
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -zOt);
+      const target = new THREE.Vector3();
+      const ok = raycaster.ray.intersectPlane(plane, target);
+      if (!ok) return null;
+      const [ox, oy, oz] = E.threeToOt(target.x, target.y, target.z);
+      return { x: ox, y: oy, z: zOt };
+    }
+
+    function snapAndClampPathPt(ox, oy, oz) {
+      const cfg = state.config;
+      const wb = E.getWorkBounds(cfg);
+      let x = Math.max(wb.x0, Math.min(wb.x1, ox));
+      let y = Math.max(wb.y0, Math.min(wb.y1, oy));
+      if (state.pathSnapGrid) {
+        const snap = 0.15;
+        x = Math.round((x - wb.x0) / snap) * snap + wb.x0;
+        y = Math.round((y - wb.y0) / snap) * snap + wb.y0;
+        x = Math.max(wb.x0, Math.min(wb.x1, x));
+        y = Math.max(wb.y0, Math.min(wb.y1, y));
+      }
+      const z = Math.max(0.10, Math.min(cfg.cageH - 0.08, oz));
+      return {
+        x: Number(x.toFixed(3)),
+        y: Number(y.toFixed(3)),
+        z: Number(z.toFixed(2)),
+      };
+    }
+
+    function getHitWaypoint(clientX, clientY) {
+      if (waypointHitMeshes.length === 0) return null;
+      setPointerNDC(clientX, clientY);
+      const hits = raycaster.intersectObjects(waypointHitMeshes, false);
+      return hits.length > 0 ? hits[0].object : null;
+    }
+
+    function getHitInfo(clientX, clientY) {
+      setPointerNDC(clientX, clientY);
+      const targets = [];
+      if (floorHitMesh) targets.push(floorHitMesh);
+      panelsGroup.children.forEach(m => targets.push(m));
+      const hits = raycaster.intersectObjects(targets, false);
+      return hits.length > 0 ? hits[0] : null;
+    }
+
+    function getWaypointRefPt(ref) {
+      if (!ref) return null;
+      if (ref.kind === 'start') return state.pathStart;
+      if (ref.kind === 'finish') return state.pathFinish;
+      return state.pathWaypoints[ref.wpIndex] || null;
+    }
+
+    function setWaypointRefPt(ref, pt) {
+      if (!ref) return;
+      if (ref.kind === 'start') state.pathStart = { x: pt.x, y: pt.y, z: pt.z };
+      else if (ref.kind === 'finish') state.pathFinish = { x: pt.x, y: pt.y, z: pt.z };
+      else if (state.pathWaypoints[ref.wpIndex]) {
+        state.pathWaypoints[ref.wpIndex] = { x: pt.x, y: pt.y, z: pt.z, auto: false };
+      }
+    }
+
+    function removeWaypointRef(ref) {
+      if (!ref) return false;
+      if (ref.kind === 'start') {
+        if (!state.pathStart) return false;
+        state.pathStart = null;
+      } else if (ref.kind === 'finish') {
+        if (!state.pathFinish) return false;
+        state.pathFinish = null;
+      } else if (ref.kind === 'wp' && ref.wpIndex >= 0 && ref.wpIndex < state.pathWaypoints.length) {
+        state.pathWaypoints.splice(ref.wpIndex, 1);
+      } else {
+        return false;
+      }
+      state.selectedWp = null;
+      return true;
+    }
+
+    function updateGhostAt(clientX, clientY) {
+      disposeGroup(ghostGroup);
+      currentPreview = null;
+
+      const cfg = state.config;
+      const wb = E.getWorkBounds(cfg);
+
+      // Edycja / przesuwanie punktów trasy
+      if (state.activeTool === 'path_edit') {
+        const hitMesh = getHitWaypoint(clientX, clientY);
+        if (!hitMesh) {
+          document.getElementById('hudHover').textContent = 'Kliknij i przeciągnij punkt trasy (Shift = zmiana Z, PPM = usuń)';
+          return;
+        }
+        const { kind, wpIndex } = hitMesh.userData;
+        const pt = getWaypointRefPt({ kind, wpIndex });
+        if (!pt) return;
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.085, 0.01, 8, 24),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(...E.otToThree(pt.x, pt.y, pt.z));
+        ring.raycast = () => {};
+        ghostGroup.add(ring);
+        currentPreview = { mode: 'path_edit', hitWp: { kind, wpIndex }, valid: true };
+        document.getElementById('hudHover').textContent = `Punkt [${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}, ${pt.z.toFixed(2)}] — przeciągnij LPM (Shift: Z) | PPM: usuń`;
+        return;
+      }
+
+      // Stawianie punktów trasy na płaszczyźnie Z = state.pathHeightM
+      if (['start', 'waypoint', 'finish'].includes(state.activeTool)) {
+        const hitWpMesh = getHitWaypoint(clientX, clientY);
+        const planePt = intersectHorizontalZ(clientX, clientY, state.pathHeightM);
+        if (!planePt) {
+          document.getElementById('hudHover').textContent = 'Wskaż obszar klatki';
+          return;
+        }
+        const pt = snapAndClampPathPt(planePt.x, planePt.y, state.pathHeightM);
+        const hw = (cfg.droneWcm / 100) / 2;
+        const hh = (cfg.droneHcm / 100) / 2;
+        const marginM = cfg.clearanceMarginCm / 100;
+        const boxes = [];
+        state.panels.forEach(p => boxes.push(E.panelBoxOt(p, cfg)));
+        const clr = E.pointClearanceToBoxes(pt, boxes, hw, hh);
+        const ghostColor = clr === 0 ? 0xef4444 : (clr < marginM ? 0xf59e0b : 0x22c55e);
+
+        const sp = new THREE.Mesh(
+          new THREE.SphereGeometry(0.055, 16, 16),
+          new THREE.MeshBasicMaterial({ color: ghostColor, transparent: true, opacity: 0.65, depthWrite: false })
+        );
+        const p3 = E.otToThree(pt.x, pt.y, pt.z);
+        sp.position.set(...p3);
+        sp.raycast = () => {};
+        ghostGroup.add(sp);
+
+        const dropGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(p3[0], p3[1], p3[2]),
+          new THREE.Vector3(p3[0], 0.005, p3[2]),
+        ]);
+        const dropLine = new THREE.Line(dropGeo, new THREE.LineBasicMaterial({ color: ghostColor, transparent: true, opacity: 0.55 }));
+        dropLine.raycast = () => {};
+        ghostGroup.add(dropLine);
+
+        currentPreview = {
+          mode: state.activeTool,
+          pathPt: pt,
+          valid: true,
+          hitWp: hitWpMesh ? { kind: hitWpMesh.userData.kind, wpIndex: hitWpMesh.userData.wpIndex } : null,
+        };
+        const clrTxt = clr === Infinity ? 'czysto' : `${(clr * 100).toFixed(1)} cm`;
+        document.getElementById('hudHover').textContent = `Punkt trasy: [${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}, ${pt.z.toFixed(2)}] m (prześwit: ${clrTxt})`;
+        return;
+      }
+
+      const hit = getHitInfo(clientX, clientY);
+      if (!hit) {
+        document.getElementById('hudHover').textContent = 'Poza obszarem roboczym';
+        return;
+      }
+
+      const [ox, oy, oz] = E.threeToOt(hit.point.x, hit.point.y, hit.point.z);
+      const hitNormOt = hit.face ? E.threeToOt(hit.face.normal.x, hit.face.normal.y, hit.face.normal.z) : [0, 0, 1];
+      const hitPanel = hit.object.userData && hit.object.userData.isPanel ? hit.object.userData.panel : null;
+      const hitKey = hit.object.userData ? hit.object.userData.key : null;
+
+      // Gumka lub malowanie
+      if (state.activeTool === 'erase' || state.activeTool === 'paint') {
+        if (!hitPanel) {
+          document.getElementById('hudHover').textContent = 'Wskaż matę 30×30 cm';
+          return;
+        }
+        const box = E.panelBoxOt(hitPanel, cfg);
+        const gm = new THREE.Mesh(
+          new THREE.BoxGeometry(box.sx + 0.006, box.sz + 0.006, box.sy + 0.006),
+          state.activeTool === 'erase' ? ghostMatBad : ghostMatOk
+        );
+        gm.position.set(...E.otToThree(box.cx, box.cy, box.cz));
+        ghostGroup.add(gm);
+        currentPreview = { mode: state.activeTool, hitKey, valid: true };
+        document.getElementById('hudHover').textContent = `${state.activeTool === 'erase' ? 'Usuń' : 'Maluj'}: ${hitKey}`;
+        return;
+      }
+
+      // Wyznacz bazowe (ix, iy, iz)
+      const clampCellX = v => Math.max(0, Math.min(cfg.workNx - 1, Math.floor((v - wb.x0) / UNIT)));
+      const clampCellY = v => Math.max(0, Math.min(cfg.workNy - 1, Math.floor((v - wb.y0) / UNIT)));
+      const clampEdgeX = v => Math.max(0, Math.min(cfg.workNx, Math.round((v - wb.x0) / UNIT)));
+      const clampEdgeY = v => Math.max(0, Math.min(cfg.workNy, Math.round((v - wb.y0) / UNIT)));
+
+      let autoZ = 0;
+      if (hitPanel) {
+        if (hitNormOt[2] > 0.6) {
+          autoZ = hitPanel.type === 'H' ? hitPanel.iz : hitPanel.iz + 1;
+        } else {
+          autoZ = hitPanel.iz;
+        }
+      }
+      const baseZ = state.zLock !== null ? state.zLock : Math.max(0, Math.min(cfg.workNz - 1, autoZ));
+
+      let items = [];
+      if (state.activeTool === 'panel') {
+        if (state.panelOrient === 'H') {
+          const hz = state.zLock !== null ? state.zLock : (hitPanel ? (hitNormOt[2] > 0.6 ? hitPanel.iz + (hitPanel.type === 'H' ? 0 : 1) : hitPanel.iz) : 0);
+          items = [{ type: 'H', ix: clampCellX(ox), iy: clampCellY(oy), iz: Math.max(0, Math.min(cfg.workNz, hz)) }];
+        } else if (state.panelOrient === 'VX') {
+          items = [{ type: 'VX', ix: clampEdgeX(ox), iy: clampCellY(oy), iz: baseZ }];
+        } else {
+          items = [{ type: 'VY', ix: clampCellX(ox), iy: clampEdgeY(oy), iz: baseZ }];
+        }
+      } else if (state.activeTool === 'column') {
+        items = E.buildColumnPanels(clampCellX(ox), clampCellY(oy), baseZ, state.prefabHeight, true);
+      } else if (state.activeTool === 'corner') {
+        items = E.buildCornerPanels(clampCellX(ox), clampCellY(oy), baseZ, state.prefabHeight, state.prefabRot);
+      } else if (state.activeTool === 'gate') {
+        const axis = state.prefabRot % 2 === 0 ? 'Y' : 'X';
+        items = E.buildGatePanels(clampCellX(ox), clampCellY(oy), axis, state.gateOpenW, state.gateOpenH, state.gateBaseH);
+      } else if (state.activeTool === 'wall') {
+        const axis = state.prefabRot % 2 === 0 ? 'X' : 'Y';
+        const wix = axis === 'Y' ? clampEdgeX(ox) : clampCellX(ox);
+        const wiy = axis === 'X' ? clampEdgeY(oy) : clampCellY(oy);
+        items = E.buildWallPanels(wix, wiy, axis, state.wallLen, state.prefabHeight, true, cfg);
+      }
+
+      let allValid = items.length > 0;
+      for (const it of items) {
+        if (!E.isValidPanel(it.type, it.ix, it.iy, it.iz, cfg)) {
+          allValid = false;
+        }
+      }
+
+      const gMat = allValid ? ghostMatOk : ghostMatBad;
+      for (const it of items) {
+        const box = E.panelBoxOt(it, cfg);
+        const gm = new THREE.Mesh(new THREE.BoxGeometry(box.sx, box.sz, box.sy), gMat);
+        gm.position.set(...E.otToThree(box.cx, box.cy, box.cz));
+        gm.raycast = () => {};
+        ghostGroup.add(gm);
+      }
+
+      currentPreview = { mode: state.activeTool, items, valid: allValid, hitKey };
+      const first = items[0];
+      document.getElementById('hudHover').textContent = first
+        ? `${allValid ? 'OK' : 'POZA STREFĄ'}: ${first.type}(${first.ix},${first.iy},${first.iz}) [${items.length} mat]`
+        : '';
+    }
+
+    // =========================================================================
+    // TRASA TESTOWA 3D, PLANER A* & LOGI CSV
+    // =========================================================================
+    function buildColoredPathSegments(sampled, pointStatuses) {
+      if (!sampled || sampled.length < 2) return;
+      const matForStatus = st => (st === 'collision' ? pathMatCol : (st === 'near' ? pathMatNear : pathMatSafe));
+      const upVec = new THREE.Vector3(0, 1, 0);
+
+      for (let i = 0; i < sampled.length - 1; i++) {
+        const a = sampled[i];
+        const b = sampled[i + 1];
+        const vA = new THREE.Vector3(...E.otToThree(a.x, a.y, a.z));
+        const vB = new THREE.Vector3(...E.otToThree(b.x, b.y, b.z));
+        const delta = new THREE.Vector3().subVectors(vB, vA);
+        const len = delta.length();
+        if (len < 1e-4) continue;
+
+        const stA = pointStatuses[i] || 'safe';
+        const stB = pointStatuses[i + 1] || 'safe';
+        const worst = (stA === 'collision' || stB === 'collision')
+          ? 'collision'
+          : ((stA === 'near' || stB === 'near') ? 'near' : 'safe');
+        const mat = matForStatus(worst);
+
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, len, 8), mat);
+        cyl.position.copy(vA).addScaledVector(delta, 0.5);
+        cyl.quaternion.setFromUnitVectors(upVec, delta.clone().normalize());
+        cyl.userData.sharedMat = true;
+        cyl.raycast = () => {};
+        pathGroup.add(cyl);
+
+        // Mała kulka na zgięciach dla idealnie gładkich narożników 90°
+        if (i > 0) {
+          const joint = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), mat);
+          joint.position.copy(vA);
+          joint.userData.sharedMat = true;
+          joint.raycast = () => {};
+          pathGroup.add(joint);
+        }
+      }
+    }
+
+    function samplePolylineAtDist(sampled, distM) {
+      if (!sampled || sampled.length === 0) return null;
+      if (sampled.length === 1) {
+        return { x: sampled[0].x, y: sampled[0].y, z: sampled[0].z, tx: 0, ty: 1, tz: 0 };
+      }
+      const total = sampled[sampled.length - 1].s || 0;
+      const targetS = Math.max(0, Math.min(total, distM));
+      let idx = 0;
+      while (idx < sampled.length - 2 && (sampled[idx + 1].s || 0) < targetS) {
+        idx++;
+      }
+      const a = sampled[idx];
+      const b = sampled[idx + 1];
+      const segS = (b.s || 0) - (a.s || 0);
+      const t = segS > 1e-6 ? Math.max(0, Math.min(1, (targetS - (a.s || 0)) / segS)) : 0;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      return {
+        x: a.x + dx * t,
+        y: a.y + dy * t,
+        z: a.z + dz * t,
+        tx: dx / len,
+        ty: dy / len,
+        tz: dz / len,
+      };
+    }
+
+    function updateSimDronePose() {
+      const poly = state.plannedPoly;
+      const totalLen = poly ? poly.lengthM : 0;
+      const totalTime = poly && state.pathSpeedMs > 0 ? totalLen / state.pathSpeedMs : 0;
+
+      if (!poly || !poly.sampled || poly.sampled.length < 2 || totalLen <= 0) {
+        droneGroup.visible = false;
+        document.getElementById('simTimeVal').textContent = '0.0 / 0.0 s';
+        document.getElementById('simPosVal').textContent = 'Pozycja: --';
+        document.getElementById('simProgressSlider').value = 0;
+        return;
+      }
+
+      if (state.simDistM > totalLen) state.simDistM = 0;
+      const pose = samplePolylineAtDist(poly.sampled, state.simDistM);
+      if (!pose) return;
+
+      const [tx, ty, tz] = E.otToThree(pose.x, pose.y, pose.z);
+      droneGroup.position.set(tx, ty, tz);
+
+      if (state.pathMode === 'axial') {
+        const basis = E.HEADING_BASIS[state.pathHeading] || E.HEADING_BASIS['+Y'];
+        droneGroup.rotation.y = Math.atan2(basis.forward[0], -basis.forward[1]);
+      } else {
+        const [ftx, , ftz] = E.otToThree(pose.tx, pose.ty, pose.tz);
+        if (Math.hypot(ftx, ftz) > 1e-4) {
+          droneGroup.rotation.y = Math.atan2(ftx, ftz);
+        }
+      }
+
+      const curT = state.simDistM / state.pathSpeedMs;
+      document.getElementById('simTimeVal').textContent = `${curT.toFixed(1)} / ${totalTime.toFixed(1)} s`;
+      document.getElementById('simPosVal').textContent = `Pozycja: [${pose.x.toFixed(2)}, ${pose.y.toFixed(2)}, ${pose.z.toFixed(2)}] m`;
+      document.getElementById('simProgressSlider').value = Math.round((state.simDistM / totalLen) * 1000);
+    }
+
+    function renderWaypointList(anchors) {
+      const listEl = document.getElementById('waypointList');
+      document.getElementById('wpCountBadge').textContent = `${anchors.length} pkt`;
+      listEl.innerHTML = '';
+
+      if (anchors.length === 0) {
+        listEl.innerHTML = '<p class="text-[10px] text-slate-500 italic">Wybierz 🟢 Start, 🔵 Punkt lub 🏁 Meta i kliknij na arenie 3D.</p>';
+        return;
+      }
+
+      let manualIdx = 0;
+      let autoIdx = 0;
+      anchors.forEach((pt, idx) => {
+        const isSel = state.selectedWp &&
+          state.selectedWp.kind === pt.kind &&
+          (pt.kind !== 'wp' || state.selectedWp.wpIndex === pt.wpIndex);
+
+        let badgeTxt, badgeCls;
+        if (pt.kind === 'start') {
+          badgeTxt = 'START';
+          badgeCls = 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50';
+        } else if (pt.kind === 'finish') {
+          badgeTxt = 'META';
+          badgeCls = 'bg-red-600/30 text-red-300 border-red-500/50';
+        } else if (pt.auto) {
+          autoIdx++;
+          badgeTxt = `A${autoIdx}`;
+          badgeCls = 'bg-violet-600/30 text-violet-300 border-violet-500/50';
+        } else {
+          manualIdx++;
+          badgeTxt = `P${manualIdx}`;
+          badgeCls = 'bg-sky-600/30 text-sky-300 border-sky-500/50';
+        }
+
+        const row = document.createElement('div');
+        row.className = `p-1.5 rounded border text-[10px] space-y-1 transition cursor-pointer ${
+          isSel ? 'bg-slate-800/95 border-cyan-400' : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+        }`;
+
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="px-1.5 py-0.5 rounded border font-mono font-bold text-[9px] ${badgeCls}">${badgeTxt}</span>
+            <div class="flex items-center gap-0.5">
+              ${pt.kind === 'wp' ? `
+                <button class="wp-up px-1 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30" title="Przesuń wyżej" ${pt.wpIndex === 0 ? 'disabled' : ''}>↑</button>
+                <button class="wp-dn px-1 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30" title="Przesuń niżej" ${pt.wpIndex === state.pathWaypoints.length - 1 ? 'disabled' : ''}>↓</button>
+              ` : ''}
+              ${idx < anchors.length - 1 ? `<button class="wp-ins px-1 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-cyan-300" title="Wstaw punkt w połowie odcinka">+</button>` : ''}
+              <button class="wp-del px-1 py-0.5 rounded bg-slate-800 hover:bg-red-700 text-slate-300 hover:text-white" title="Usuń punkt">✕</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1">
+            <label class="flex items-center gap-0.5 text-slate-400">X<input data-axis="x" type="number" step="0.05" value="${pt.x.toFixed(2)}" class="wp-coord w-full bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-white" /></label>
+            <label class="flex items-center gap-0.5 text-slate-400">Y<input data-axis="y" type="number" step="0.05" value="${pt.y.toFixed(2)}" class="wp-coord w-full bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-white" /></label>
+            <label class="flex items-center gap-0.5 text-slate-400">Z<input data-axis="z" type="number" step="0.05" min="0.10" max="3.00" value="${pt.z.toFixed(2)}" class="wp-coord w-full bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-white" /></label>
+          </div>
+        `;
+
+        row.addEventListener('click', ev => {
+          if (ev.target.tagName === 'INPUT' || ev.target.tagName === 'BUTTON') return;
+          state.selectedWp = { kind: pt.kind, wpIndex: pt.wpIndex };
+          rebuildTestPath3D();
+        });
+
+        row.querySelectorAll('.wp-coord').forEach(inp => {
+          inp.addEventListener('input', () => {
+            const x = parseFloat(row.querySelector('[data-axis="x"]').value);
+            const y = parseFloat(row.querySelector('[data-axis="y"]').value);
+            const z = parseFloat(row.querySelector('[data-axis="z"]').value);
+            if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+            setWaypointRefPt({ kind: pt.kind, wpIndex: pt.wpIndex }, {
+              x: Number(x.toFixed(3)),
+              y: Number(y.toFixed(3)),
+              z: Math.max(0.10, Math.min(state.config.cageH - 0.05, Number(z.toFixed(2)))),
+            });
+            state.selectedWp = { kind: pt.kind, wpIndex: pt.wpIndex };
+            rebuildTestPath3D({ skipListRender: true });
+          });
+          inp.addEventListener('change', () => {
+            rebuildTestPath3D();
+            pushHistory();
+          });
+        });
+
+        const btnUp = row.querySelector('.wp-up');
+        if (btnUp) btnUp.addEventListener('click', () => {
+          const i = pt.wpIndex;
+          if (i > 0) {
+            const tmp = state.pathWaypoints[i - 1];
+            state.pathWaypoints[i - 1] = state.pathWaypoints[i];
+            state.pathWaypoints[i] = tmp;
+            state.selectedWp = { kind: 'wp', wpIndex: i - 1 };
+            rebuildTestPath3D();
+            pushHistory();
+          }
+        });
+
+        const btnDn = row.querySelector('.wp-dn');
+        if (btnDn) btnDn.addEventListener('click', () => {
+          const i = pt.wpIndex;
+          if (i < state.pathWaypoints.length - 1) {
+            const tmp = state.pathWaypoints[i + 1];
+            state.pathWaypoints[i + 1] = state.pathWaypoints[i];
+            state.pathWaypoints[i] = tmp;
+            state.selectedWp = { kind: 'wp', wpIndex: i + 1 };
+            rebuildTestPath3D();
+            pushHistory();
+          }
+        });
+
+        const btnIns = row.querySelector('.wp-ins');
+        if (btnIns) btnIns.addEventListener('click', () => {
+          const nextPt = anchors[idx + 1];
+          const mid = {
+            x: Number(((pt.x + nextPt.x) * 0.5).toFixed(3)),
+            y: Number(((pt.y + nextPt.y) * 0.5).toFixed(3)),
+            z: Number(((pt.z + nextPt.z) * 0.5).toFixed(2)),
+            auto: false,
+          };
+          const insertAt = pt.kind === 'start' ? 0 : pt.wpIndex + 1;
+          state.pathWaypoints.splice(insertAt, 0, mid);
+          state.selectedWp = { kind: 'wp', wpIndex: insertAt };
+          rebuildTestPath3D();
+          pushHistory();
+        });
+
+        row.querySelector('.wp-del').addEventListener('click', () => {
+          if (removeWaypointRef({ kind: pt.kind, wpIndex: pt.wpIndex })) {
+            rebuildTestPath3D();
+            pushHistory();
+          }
+        });
+
+        listEl.appendChild(row);
+      });
+    }
+
+    function renderCommandPlan(cmdPlan) {
+      const noteEl = document.getElementById('commandPlanNote');
+      const listEl = document.getElementById('commandPlanList');
+      listEl.innerHTML = '';
+
+      if (!cmdPlan || cmdPlan.steps.length === 0) {
+        noteEl.classList.add('hidden');
+        listEl.innerHTML = '<p class="text-[10px] text-slate-500 italic">Ustaw min. 2 punkty, aby wygenerować sekwencję komend lotu.</p>';
+        return;
+      }
+
+      noteEl.classList.toggle('hidden', !cmdPlan.approximate);
+
+      cmdPlan.steps.forEach((st, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between px-1.5 py-1 rounded bg-slate-950/70 border border-slate-800/80 text-[10px]';
+        row.innerHTML = `
+          <div class="flex items-center gap-1.5 truncate">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${st.color}"></span>
+            <span class="font-mono text-slate-500">${idx + 1}.</span>
+            <span class="font-semibold text-slate-200">${st.cmd}</span>
+            <span class="text-slate-400 truncate">(${st.gesture})</span>
+          </div>
+          <span class="font-mono text-cyan-300 shrink-0">${st.distM.toFixed(2)}m · ${st.durationS.toFixed(1)}s</span>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    function syncPathControlsUI() {
+      const isSmooth = state.pathMode !== 'axial';
+      const btnSm = document.getElementById('btnModeSmooth');
+      const btnAx = document.getElementById('btnModeAxial');
+      btnSm.className = `py-1 px-1.5 rounded text-[11px] font-semibold border ${isSmooth ? 'bg-cyan-600/30 border-cyan-500 text-cyan-200' : 'border-transparent text-slate-400 hover:text-white'}`;
+      btnAx.className = `py-1 px-1.5 rounded text-[11px] font-semibold border ${!isSmooth ? 'bg-cyan-600/30 border-cyan-500 text-cyan-200' : 'border-transparent text-slate-400 hover:text-white'}`;
+      document.getElementById('pathHeadingSelect').value = state.pathHeading;
+      document.getElementById('pathSpeedInput').value = state.pathSpeedMs.toFixed(2);
+      document.getElementById('chkPathSnap').checked = state.pathSnapGrid;
+    }
+
+    function syncAllConfigInputsToDOM() {
+      const c = state.config;
+      document.getElementById('thicknessSlider').value = c.thicknessMm;
+      document.getElementById('thicknessVal').textContent = `${c.thicknessMm} mm`;
+      document.getElementById('cfgCageW').value = c.cageW;
+      document.getElementById('cfgCageD').value = c.cageD;
+      document.getElementById('cfgCageH').value = c.cageH;
+      document.getElementById('cfgWorkNx').value = c.workNx;
+      document.getElementById('cfgWorkNy').value = c.workNy;
+      document.getElementById('cfgWorkNz').value = c.workNz;
+      document.getElementById('cfgOriginX').value = c.originX;
+      document.getElementById('cfgOriginY').value = c.originY;
+      document.getElementById('cfgDroneW').value = c.droneWcm;
+      document.getElementById('cfgDroneH').value = c.droneHcm;
+      document.getElementById('cfgMargin').value = c.clearanceMarginCm;
+    }
+
+    function rebuildTestPath3D(opts = {}) {
+      disposeGroup(pathGroup);
+      waypointHitMeshes = [];
+
+      const pathObj = getCurrentPathObj();
+      const anchors = E.getOrderedAnchors(pathObj);
+      const poly = E.buildTrajectoryPolyline(pathObj, state.panels, state.config);
+      const ev = E.evaluatePlannedTrajectory(poly.sampled, state.panels, state.config);
+      const cmdPlan = E.buildGestureCommandPlan(pathObj, poly, state.config);
+
+      state.plannedPoly = poly;
+      state.plannedEval = ev;
+      state.plannedCmds = cmdPlan;
+
+      let wpDisplayIdx = 0;
+      anchors.forEach(pt => {
+        const p3 = E.otToThree(pt.x, pt.y, pt.z);
+        const matKey = pt.kind === 'start' ? 'start' : (pt.kind === 'finish' ? 'finish' : (pt.auto ? 'wpAuto' : 'wp'));
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(pt.auto ? 0.042 : 0.052, 16, 16),
+          wpMatMap[matKey]
+        );
+        m.position.set(...p3);
+        m.userData = { isWaypoint: true, kind: pt.kind, wpIndex: pt.wpIndex, sharedMat: true };
+        pathGroup.add(m);
+        waypointHitMeshes.push(m);
+
+        // Rzut pionowy na podłogę + dysk
+        const dropGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(p3[0], p3[1], p3[2]),
+          new THREE.Vector3(p3[0], 0.004, p3[2]),
+        ]);
+        const dropMat = new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.5 });
+        const dropLine = new THREE.Line(dropGeo, dropMat);
+        dropLine.raycast = () => {};
+        pathGroup.add(dropLine);
+
+        const disc = new THREE.Mesh(
+          new THREE.CircleGeometry(0.028, 12),
+          wpMatMap[matKey]
+        );
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.set(p3[0], 0.005, p3[2]);
+        disc.userData.sharedMat = true;
+        disc.raycast = () => {};
+        pathGroup.add(disc);
+
+        // Pierścień zaznaczenia
+        const isSel = state.selectedWp &&
+          state.selectedWp.kind === pt.kind &&
+          (pt.kind !== 'wp' || state.selectedWp.wpIndex === pt.wpIndex);
+        if (isSel) {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.082, 0.009, 8, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+          );
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(...p3);
+          ring.raycast = () => {};
+          pathGroup.add(ring);
+        }
+
+        // Etykieta punktu
+        let lblTxt = 'START';
+        let lblCol = '#4ade80';
+        if (pt.kind === 'finish') {
+          lblTxt = 'META';
+          lblCol = '#f87171';
+        } else if (pt.kind === 'wp') {
+          wpDisplayIdx++;
+          lblTxt = pt.auto ? `A${wpDisplayIdx}` : `${wpDisplayIdx}`;
+          lblCol = pt.auto ? '#c4b5fd' : '#7dd3fc';
+        }
+        const sp = createTextSprite(lblTxt, lblCol);
+        sp.scale.set(0.45, 0.11, 1);
+        sp.position.set(p3[0], p3[1] + 0.11, p3[2]);
+        pathGroup.add(sp);
+      });
+
+      if (poly.sampled.length >= 2) {
+        buildColoredPathSegments(poly.sampled, ev.pointStatuses);
+      }
+
+      // Marker najciaśniejszego punktu lub kolizji
+      if (ev.closestPoint && (ev.collisionCount > 0 || (ev.minClearanceCm !== null && ev.minClearanceCm < state.config.clearanceMarginCm))) {
+        const cp = ev.closestPoint;
+        const cp3 = E.otToThree(cp.x, cp.y, cp.z);
+        const warnCol = ev.collisionCount > 0 ? 0xef4444 : 0xf59e0b;
+        const warnRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.095, 0.011, 8, 24),
+          new THREE.MeshBasicMaterial({ color: warnCol })
+        );
+        warnRing.position.set(...cp3);
+        warnRing.raycast = () => {};
+        pathGroup.add(warnRing);
+      }
+
+      // Aktualizacja metryk trasy w UI
+      if (poly.sampled.length >= 2) {
+        document.getElementById('pathLenVal').textContent = `${poly.lengthM.toFixed(2)} m`;
+        document.getElementById('pathTimeVal').textContent = `${cmdPlan.totalTimeS.toFixed(1)} s (lot ${poly.cruiseDurationS.toFixed(1)} s)`;
+        if (ev.minClearanceCm === null) {
+          document.getElementById('pathClearVal').textContent = 'Brak przeszkód';
+          document.getElementById('pathStatusVal').textContent = 'Czysta';
+          document.getElementById('pathStatusVal').className = 'font-semibold text-emerald-400';
+        } else if (ev.collisionCount > 0) {
+          document.getElementById('pathClearVal').textContent = '0.0 cm (KOLIZJA)';
+          document.getElementById('pathStatusVal').textContent = `Kolizja (${ev.collisionCount} pkt)`;
+          document.getElementById('pathStatusVal').className = 'font-semibold text-red-400';
+        } else if (ev.minClearanceCm < state.config.clearanceMarginCm) {
+          document.getElementById('pathClearVal').textContent = `${ev.minClearanceCm.toFixed(1)} cm`;
+          document.getElementById('pathStatusVal').textContent = 'Ciasny przelot';
+          document.getElementById('pathStatusVal').className = 'font-semibold text-amber-400';
+        } else {
+          document.getElementById('pathClearVal').textContent = `${ev.minClearanceCm.toFixed(1)} cm`;
+          document.getElementById('pathStatusVal').textContent = 'Bezpieczna';
+          document.getElementById('pathStatusVal').className = 'font-semibold text-emerald-400';
+        }
+      } else {
+        document.getElementById('pathLenVal').textContent = '0.00 m';
+        document.getElementById('pathTimeVal').textContent = '0.0 s';
+        document.getElementById('pathClearVal').textContent = '--';
+        document.getElementById('pathStatusVal').textContent = 'Postaw min. 2 punkty';
+        document.getElementById('pathStatusVal').className = 'font-semibold text-slate-400';
+      }
+
+      if (!opts.skipListRender) {
+        renderWaypointList(anchors);
+      }
+      renderCommandPlan(cmdPlan);
+      updateSimDronePose();
+    }
+
+    function recheckCsvLogs() {
+      // Re-ewaluacja i renderowanie wczytanych logów CSV
+      disposeGroup(csvGroup);
+      const listEl = document.getElementById('csvLogsList');
+      document.getElementById('btnCenterCageToLogs').disabled = state.csvLogs.length === 0;
+
+      if (state.csvLogs.length === 0) {
+        listEl.innerHTML = '<p class="text-[11px] text-slate-500 italic">Wczytaj jeden lub kilka plików CSV z `flight_logs/`, aby sprawdzić jak trasy mieszczą się w torze przeszkód i klatce.</p>';
+        return;
+      }
+
+      listEl.innerHTML = '';
+      state.csvLogs.forEach(entry => {
+        entry.eval = E.evaluateTrajectoryAgainstPanels(entry.data.points, state.panels, state.config);
+        if (entry.visible) {
+          const pts3 = entry.data.points.map(p => new THREE.Vector3(...E.otToThree(p.x, p.y, p.z)));
+          const lineGeo = new THREE.BufferGeometry().setFromPoints(pts3);
+          const lineMat = new THREE.LineBasicMaterial({ color: entry.color });
+          const line = new THREE.Line(lineGeo, lineMat);
+          line.raycast = () => {};
+          csvGroup.add(line);
+        }
+
+        const ev = entry.eval;
+        let badge = '<span class="text-slate-400">brak przeszkód</span>';
+        if (ev.minClearanceCm !== null) {
+          if (ev.collisionCount > 0) badge = `<span class="text-red-400 font-bold">KOLIZJA (${ev.collisionCount} pkt)</span>`;
+          else badge = `<span class="text-emerald-400 font-mono">min ${ev.minClearanceCm.toFixed(1)} cm</span>`;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'p-2 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-1.5 cursor-pointer truncate">
+              <input type="checkbox" ${entry.visible ? 'checked' : ''} class="csv-vis-chk" data-id="${entry.id}" />
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${entry.color}"></span>
+              <span class="font-medium text-slate-100 truncate">${entry.name}</span>
+            </label>
+            <button class="csv-del-btn text-slate-500 hover:text-red-400 text-xs" data-id="${entry.id}">✕</button>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-400">
+            <span>${entry.data.duration} s (${entry.data.rawCount} próbek)</span>
+            ${badge}
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+
+      listEl.querySelectorAll('.csv-vis-chk').forEach(chk => {
+        chk.addEventListener('change', e => {
+          const item = state.csvLogs.find(x => x.id === e.target.dataset.id);
+          if (item) { item.visible = e.target.checked; recheckCsvLogs(); }
+        });
+      });
+      listEl.querySelectorAll('.csv-del-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          state.csvLogs = state.csvLogs.filter(x => x.id !== e.target.dataset.id);
+          recheckCsvLogs();
+        });
+      });
+    }
+
+    // =========================================================================
+    // OBSŁUGA UI I ZDARZEŃ
+    // =========================================================================
+    function showToast(msg, kind = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const cls = kind === 'error'
+        ? 'bg-red-950/95 border-red-500 text-red-100'
+        : (kind === 'success' ? 'bg-emerald-950/95 border-emerald-500 text-emerald-100' : 'bg-slate-900/95 border-cyan-500 text-slate-100');
+      el.className = `toast-anim px-3.5 py-2 rounded-lg border text-xs font-medium shadow-xl ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    function selectTool(tool) {
+      state.activeTool = tool;
+      document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+      document.getElementById('optPanelMode').classList.toggle('hidden', tool !== 'panel');
+      document.getElementById('optPrefabCommon').classList.toggle('hidden', !['column', 'corner', 'wall'].includes(tool));
+      document.getElementById('optWallLen').classList.toggle('hidden', tool !== 'wall');
+      document.getElementById('optGate').classList.toggle('hidden', tool !== 'gate');
+      clearGhost();
+    }
+
+    function setPanelOrient(orient) {
+      state.panelOrient = orient;
+      document.querySelectorAll('.orient-btn').forEach(b => {
+        const on = b.dataset.orient === orient;
+        b.classList.toggle('bg-cyan-600/30', on);
+        b.classList.toggle('border-cyan-500', on);
+        b.classList.toggle('text-cyan-200', on);
+        b.classList.toggle('bg-slate-900/70', !on);
+        b.classList.toggle('text-slate-300', !on);
+      });
+    }
+
+    function setZLock(val) {
+      state.zLock = val === null ? null : Math.max(0, Math.min(state.config.workNz, val));
+      document.getElementById('zLockVal').textContent = state.zLock === null ? 'Auto' : `Piętro ${state.zLock} (${(state.zLock * UNIT).toFixed(2)}m)`;
+    }
+
+    function loadPreset(presetId) {
+      if (!presetId) return;
+      const pre = E.getPresetPanels(presetId, state.config);
+      state.name = pre.name;
+      document.getElementById('projectNameInput').value = pre.name;
+      state.panels.clear();
+      pre.panels.forEach(p => state.panels.set(E.panelKey(p.type, p.ix, p.iy, p.iz), p));
+      const np = E.normalizePath(pre.path);
+      state.pathMode = np.mode;
+      state.pathHeading = np.heading;
+      state.pathSpeedMs = np.speedMs;
+      state.pathStart = np.start;
+      state.pathWaypoints = np.waypoints;
+      state.pathFinish = np.finish;
+      state.selectedWp = null;
+      state.simPlaying = false;
+      state.simDistM = 0;
+      document.getElementById('btnSimFlight').textContent = '▶ Symuluj';
+      syncPathControlsUI();
+      rebuildAllPanelMeshes();
+      pushHistory();
+      showToast(`Załadowano preset: ${pre.name}`, 'success');
+    }
+
+    function setCameraView(view) {
+      const wb = E.getWorkBounds(state.config);
+      const [cx, cy, cz] = E.otToThree(state.config.originX, state.config.originY, 0.6);
+      controls.target.set(cx, cy, cz);
+      if (view === 'top') camera.position.set(cx, 5.2, cz + 0.01);
+      else if (view === 'front') camera.position.set(cx, 1.0, cz + 4.4);
+      else if (view === 'side') camera.position.set(cx + 4.4, 1.0, cz);
+      else camera.position.set(cx + 2.9, 2.5, cz + 3.6);
+      controls.update();
+    }
+
+    // =========================================================================
+    // INICJALIZACJA ZDARZEŃ
+    // =========================================================================
+    function initEvents() {
+      // Paleta kolorów
+      const palEl = document.getElementById('colorPalette');
+      E.FOAM_COLORS.forEach(c => {
+        const btn = document.createElement('button');
+        btn.className = `w-7 h-7 rounded-md border-2 transition ${c.id === state.activeColor ? 'border-white scale-110' : 'border-slate-700'}`;
+        btn.style.backgroundColor = c.css;
+        btn.title = c.name;
+        btn.onclick = () => {
+          state.activeColor = c.id;
+          Array.from(palEl.children).forEach((ch, idx) => {
+            const on = E.FOAM_COLORS[idx].id === c.id;
+            ch.classList.toggle('border-white', on);
+            ch.classList.toggle('scale-110', on);
+            ch.classList.toggle('border-slate-700', !on);
+          });
+        };
+        palEl.appendChild(btn);
+      });
+
+      document.querySelectorAll('.tool-btn').forEach(b => b.addEventListener('click', () => selectTool(b.dataset.tool)));
+      document.querySelectorAll('.orient-btn').forEach(b => b.addEventListener('click', () => setPanelOrient(b.dataset.orient)));
+      document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => setCameraView(b.dataset.cam)));
+
+      // Zakładki prawego panelu
+      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x === b));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${b.dataset.tab}`));
+      }));
+
+      document.getElementById('presetSelect').addEventListener('change', e => {
+        if (e.target.value) { loadPreset(e.target.value); e.target.value = ''; }
+      });
+      document.getElementById('projectNameInput').addEventListener('input', e => { state.name = e.target.value; });
+
+      document.getElementById('prefabHeightInput').addEventListener('input', e => {
+        state.prefabHeight = parseInt(e.target.value, 10);
+        document.getElementById('prefabHeightVal').textContent = `${state.prefabHeight} (${(state.prefabHeight * UNIT).toFixed(2)}m)`;
+      });
+      document.getElementById('wallLenInput').addEventListener('input', e => {
+        state.wallLen = parseInt(e.target.value, 10);
+        document.getElementById('wallLenVal').textContent = `${state.wallLen} (${(state.wallLen * UNIT).toFixed(2)}m)`;
+      });
+      ['gateOpenW', 'gateOpenH', 'gateBaseH'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => {
+          state.gateOpenW = parseInt(document.getElementById('gateOpenW').value, 10) || 2;
+          state.gateOpenH = parseInt(document.getElementById('gateOpenH').value, 10) || 2;
+          state.gateBaseH = parseInt(document.getElementById('gateBaseH').value, 10) || 0;
+        });
+      });
+
+      const rotateAction = () => {
+        if (state.activeTool === 'panel') {
+          const order = ['VX', 'VY', 'H'];
+          setPanelOrient(order[(order.indexOf(state.panelOrient) + 1) % 3]);
+        } else {
+          state.prefabRot = (state.prefabRot + 1) % 4;
+        }
+      };
+      document.getElementById('btnRotateTool').addEventListener('click', rotateAction);
+      document.getElementById('btnRotateGate').addEventListener('click', rotateAction);
+
+      document.getElementById('btnZDown').addEventListener('click', () => setZLock((state.zLock ?? 1) - 1));
+      document.getElementById('btnZUp').addEventListener('click', () => setZLock((state.zLock ?? -1) + 1));
+      document.getElementById('btnZAuto').addEventListener('click', () => setZLock(null));
+
+      // Konfiguracja klatki i grubości pianki
+      const syncConfigInputs = () => {
+        state.config = E.normalizeConfig({
+          thicknessMm: parseInt(document.getElementById('thicknessSlider').value, 10),
+          cageW: parseFloat(document.getElementById('cfgCageW').value),
+          cageD: parseFloat(document.getElementById('cfgCageD').value),
+          cageH: parseFloat(document.getElementById('cfgCageH').value),
+          workNx: parseInt(document.getElementById('cfgWorkNx').value, 10),
+          workNy: parseInt(document.getElementById('cfgWorkNy').value, 10),
+          workNz: parseInt(document.getElementById('cfgWorkNz').value, 10),
+          originX: parseFloat(document.getElementById('cfgOriginX').value),
+          originY: parseFloat(document.getElementById('cfgOriginY').value),
+          droneWcm: parseFloat(document.getElementById('cfgDroneW').value),
+          droneHcm: parseFloat(document.getElementById('cfgDroneH').value),
+          clearanceMarginCm: parseFloat(document.getElementById('cfgMargin').value),
+        });
+        document.getElementById('thicknessVal').textContent = `${state.config.thicknessMm} mm`;
+        buildArenaScene();
+        buildDroneMesh();
+        rebuildAllPanelMeshes();
+      };
+      ['thicknessSlider', 'cfgCageW', 'cfgCageD', 'cfgCageH', 'cfgWorkNx', 'cfgWorkNy', 'cfgWorkNz', 'cfgOriginX', 'cfgOriginY', 'cfgDroneW', 'cfgDroneH', 'cfgMargin'].forEach(id => {
+        document.getElementById(id).addEventListener('input', syncConfigInputs);
+      });
+
+      document.getElementById('chkShowHoverPlane').addEventListener('change', e => {
+        state.showHoverPlane = e.target.checked;
+        if (hoverPlaneMesh) hoverPlaneMesh.visible = state.showHoverPlane;
+      });
+      document.getElementById('chkShowStability').addEventListener('change', e => {
+        state.showStability = e.target.checked;
+        refreshAnalysisAndUI();
+      });
+
+      // Undo / Redo / Clear
+      document.getElementById('btnUndo').addEventListener('click', () => {
+        if (state.historyIdx > 0) { state.historyIdx--; restoreHistoryAt(state.historyIdx); }
+      });
+      document.getElementById('btnRedo').addEventListener('click', () => {
+        if (state.historyIdx < state.history.length - 1) { state.historyIdx++; restoreHistoryAt(state.historyIdx); }
+      });
+      document.getElementById('btnClear').addEventListener('click', () => {
+        state.panels.clear();
+        rebuildAllPanelMeshes();
+        pushHistory();
+      });
+
+      // Zapis / Wczytanie JSON
+      document.getElementById('btnSaveJson').addEventListener('click', () => {
+        const obj = E.serializeProject(state.name, state.config, state.panels, getCurrentPathObj());
+        const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${state.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.json`;
+        a.click();
+        showToast('Zapisano projekt JSON.', 'success');
+      });
+      document.getElementById('btnLoadJson').addEventListener('click', () => document.getElementById('jsonFileInput').click());
+      document.getElementById('jsonFileInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const loaded = E.deserializeProject(JSON.parse(String(r.result)));
+            state.name = loaded.name;
+            state.config = loaded.config;
+            document.getElementById('projectNameInput').value = loaded.name;
+            syncAllConfigInputsToDOM();
+            state.panels.clear();
+            loaded.panels.forEach(p => state.panels.set(E.panelKey(p.type, p.ix, p.iy, p.iz), p));
+            const np = E.normalizePath(loaded.path);
+            state.pathMode = np.mode;
+            state.pathHeading = np.heading;
+            state.pathSpeedMs = np.speedMs;
+            state.pathStart = np.start;
+            state.pathWaypoints = np.waypoints;
+            state.pathFinish = np.finish;
+            state.selectedWp = null;
+            state.simPlaying = false;
+            state.simDistM = 0;
+            document.getElementById('btnSimFlight').textContent = '▶ Symuluj';
+            syncPathControlsUI();
+            buildArenaScene();
+            buildDroneMesh();
+            rebuildAllPanelMeshes();
+            pushHistory();
+            showToast(`Wczytano projekt: ${loaded.name}`, 'success');
+          } catch (err) {
+            showToast(`Błąd JSON: ${err.message}`, 'error');
+          }
+        };
+        r.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Eksport STEP (.stp) i PNG
+      document.getElementById('btnExportSTEP').addEventListener('click', () => {
+        try {
+          const stpText = E.exportSTEP(state.panels, state.config, state.name);
+          const slug = state.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'tor_przeszkod';
+          const blob = new Blob([stpText], { type: 'application/step' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `${slug}.stp`;
+          a.click();
+          showToast(`Wyeksportowano ${slug}.stp — użyj z: plot_flight_data.py --step ${slug}.stp`, 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      document.getElementById('btnExportPNG').addEventListener('click', () => {
+        const prevBg = scene.background.clone();
+        clearGhost();
+        scene.background = new THREE.Color(0xffffff);
+        renderer.render(scene, camera);
+        const a = document.createElement('a');
+        a.href = renderer.domElement.toDataURL('image/png');
+        a.download = `${state.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_schemat.png`;
+        a.click();
+        scene.background = prevBg;
+        renderer.render(scene, camera);
+        showToast('Wyeksportowano schemat PNG.', 'success');
+      });
+
+      // Logi CSV
+      document.getElementById('btnLoadCsv').addEventListener('click', () => document.getElementById('csvFileInput').click());
+      document.getElementById('csvFileInput').addEventListener('change', e => {
+        const files = Array.from(e.target.files || []);
+        files.forEach(file => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = E.parseFlightCsv(String(reader.result), file.name);
+              const idx = state.csvLogs.length;
+              state.csvLogs.push({
+                id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                name: file.name,
+                color: LOG_COLORS[idx % LOG_COLORS.length],
+                visible: true,
+                data: parsed,
+                eval: null,
+              });
+              recheckCsvLogs();
+              showToast(`Wczytano log: ${file.name} (${parsed.rawCount} próbek)`, 'success');
+            } catch (err) {
+              showToast(err.message, 'error');
+            }
+          };
+          reader.readAsText(file);
+        });
+        e.target.value = '';
+      });
+
+      document.getElementById('btnCenterCageToLogs').addEventListener('click', () => {
+        const vis = state.csvLogs.filter(x => x.visible);
+        if (!vis.length) return;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        vis.forEach(x => {
+          minX = Math.min(minX, x.data.bounds.min[0]);
+          maxX = Math.max(maxX, x.data.bounds.max[0]);
+          minY = Math.min(minY, x.data.bounds.min[1]);
+          maxY = Math.max(maxY, x.data.bounds.max[1]);
+        });
+        const ox = Math.round(((minX + maxX) / 2) * 20) / 20;
+        const oy = Math.round(((minY + maxY) / 2) * 20) / 20;
+        document.getElementById('cfgOriginX').value = ox.toFixed(2);
+        document.getElementById('cfgOriginY').value = oy.toFixed(2);
+        syncConfigInputs();
+        setCameraView('iso');
+        showToast(`Środek klatki ustawiono na [${ox.toFixed(2)}, ${oy.toFixed(2)}] m`, 'success');
+      });
+
+      // Planer trasy 3D i symulacja
+      document.getElementById('pathHeightSlider').addEventListener('input', e => {
+        state.pathHeightM = parseFloat(e.target.value);
+        document.getElementById('pathHeightVal').textContent = `${state.pathHeightM.toFixed(2)} m`;
+      });
+      document.querySelectorAll('.path-z-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.pathHeightM = parseFloat(btn.dataset.zpreset);
+          document.getElementById('pathHeightSlider').value = state.pathHeightM;
+          document.getElementById('pathHeightVal').textContent = `${state.pathHeightM.toFixed(2)} m`;
+        });
+      });
+      document.getElementById('chkPathSnap').addEventListener('change', e => {
+        state.pathSnapGrid = e.target.checked;
+      });
+      document.getElementById('btnModeSmooth').addEventListener('click', () => {
+        if (state.pathMode === 'smooth') return;
+        state.pathMode = 'smooth';
+        syncPathControlsUI();
+        rebuildTestPath3D();
+        pushHistory();
+      });
+      document.getElementById('btnModeAxial').addEventListener('click', () => {
+        if (state.pathMode === 'axial') return;
+        state.pathMode = 'axial';
+        syncPathControlsUI();
+        rebuildTestPath3D();
+        pushHistory();
+      });
+      document.getElementById('pathHeadingSelect').addEventListener('change', e => {
+        state.pathHeading = e.target.value;
+        rebuildTestPath3D();
+        pushHistory();
+      });
+      document.getElementById('pathSpeedInput').addEventListener('input', e => {
+        const v = parseFloat(e.target.value);
+        if (Number.isFinite(v)) {
+          state.pathSpeedMs = Math.max(0.05, Math.min(2.0, v));
+          rebuildTestPath3D();
+        }
+      });
+      document.getElementById('pathSpeedInput').addEventListener('change', () => pushHistory());
+
+      document.getElementById('btnAutoPlan').addEventListener('click', () => {
+        const manualAnchors = [];
+        if (state.pathStart) manualAnchors.push(state.pathStart);
+        state.pathWaypoints.filter(w => !w.auto).forEach(w => manualAnchors.push(w));
+        if (state.pathFinish) manualAnchors.push(state.pathFinish);
+
+        if (manualAnchors.length < 2) {
+          showToast('Ustaw przynajmniej 2 punkty (np. Start i Metę), aby wyznaczyć trasę.', 'error');
+          return;
+        }
+        if (!state.pathStart) state.pathStart = { x: manualAnchors[0].x, y: manualAnchors[0].y, z: manualAnchors[0].z };
+        if (!state.pathFinish) {
+          const last = manualAnchors[manualAnchors.length - 1];
+          state.pathFinish = { x: last.x, y: last.y, z: last.z };
+        }
+
+        const res = E.planPathAStar3D(manualAnchors, state.panels, state.config, {
+          mode: state.pathMode,
+          heading: state.pathHeading,
+        });
+        if (!res.ok) {
+          showToast(res.reason || 'Nie udało się wyznaczyć trasy.', 'error');
+          return;
+        }
+        state.pathWaypoints = res.waypoints;
+        state.selectedWp = null;
+        state.simDistM = 0;
+        rebuildTestPath3D();
+        pushHistory();
+        if (res.relaxedMargin) {
+          showToast(`Wyznaczono trasę (ciasny prześwit: min ${res.minClearanceCm.toFixed(1)} cm, kolizje: 0)`, 'info');
+        } else {
+          const clrTxt = res.minClearanceCm === null ? 'czysto' : `min ${res.minClearanceCm.toFixed(1)} cm`;
+          showToast(`Wyznaczono bezkolizyjną trasę (${res.lengthM.toFixed(2)} m, prześwit ${clrTxt})`, 'success');
+        }
+      });
+
+      document.getElementById('btnClearPath').addEventListener('click', () => {
+        state.pathStart = null;
+        state.pathWaypoints = [];
+        state.pathFinish = null;
+        state.selectedWp = null;
+        state.simPlaying = false;
+        state.simDistM = 0;
+        droneGroup.visible = false;
+        document.getElementById('btnSimFlight').textContent = '▶ Symuluj';
+        rebuildTestPath3D();
+        pushHistory();
+      });
+
+      document.getElementById('btnSimFlight').addEventListener('click', () => {
+        if (!state.plannedPoly || state.plannedPoly.sampled.length < 2) {
+          showToast('Najpierw ustaw min. Start i Metę w zakładce Trasa 3D.', 'error');
+          return;
+        }
+        state.simPlaying = !state.simPlaying;
+        droneGroup.visible = true;
+        document.getElementById('btnSimFlight').textContent = state.simPlaying ? '⏸ Pauza' : '▶ Symuluj';
+        updateSimDronePose();
+      });
+      document.getElementById('btnSimStop').addEventListener('click', () => {
+        state.simPlaying = false;
+        state.simDistM = 0;
+        droneGroup.visible = false;
+        document.getElementById('btnSimFlight').textContent = '▶ Symuluj';
+        updateSimDronePose();
+      });
+      document.getElementById('simSpeedSelect').addEventListener('change', e => {
+        state.simSpeedMult = parseFloat(e.target.value) || 2;
+      });
+      document.getElementById('simProgressSlider').addEventListener('input', e => {
+        if (!state.plannedPoly || state.plannedPoly.lengthM <= 0) return;
+        const frac = parseInt(e.target.value, 10) / 1000;
+        state.simDistM = frac * state.plannedPoly.lengthM;
+        droneGroup.visible = true;
+        updateSimDronePose();
+      });
+
+      // Mysz na viewportcie
+      let downPos = { x: 0, y: 0, btn: 0 };
+      const finishWpDrag = () => {
+        if (!state.draggingWp) return;
+        const wasMoved = state.draggingWp.moved;
+        state.draggingWp = null;
+        controls.enabled = true;
+        if (wasMoved) {
+          rebuildTestPath3D();
+          pushHistory();
+        }
+      };
+
+      renderer.domElement.addEventListener('pointerdown', e => {
+        downPos = { x: e.clientX, y: e.clientY, btn: e.button };
+        if (e.button === 0 && state.activeTool === 'path_edit') {
+          const hitMesh = getHitWaypoint(e.clientX, e.clientY);
+          if (hitMesh) {
+            const { kind, wpIndex } = hitMesh.userData;
+            const pt = getWaypointRefPt({ kind, wpIndex });
+            if (pt) {
+              state.selectedWp = { kind, wpIndex };
+              state.draggingWp = {
+                kind,
+                wpIndex,
+                startPt: { ...pt },
+                startClientY: e.clientY,
+                moved: false,
+              };
+              controls.enabled = false;
+              rebuildTestPath3D();
+            }
+          }
+        }
+      });
+      renderer.domElement.addEventListener('pointermove', e => {
+        if (state.draggingWp) {
+          const d = state.draggingWp;
+          const pt = getWaypointRefPt({ kind: d.kind, wpIndex: d.wpIndex });
+          if (!pt) { finishWpDrag(); return; }
+          if (e.shiftKey) {
+            const dz = (d.startClientY - e.clientY) * 0.005;
+            let newZ = Math.max(0.10, Math.min(state.config.cageH - 0.08, d.startPt.z + dz));
+            if (state.pathSnapGrid) newZ = Math.round(newZ / 0.05) * 0.05;
+            setWaypointRefPt({ kind: d.kind, wpIndex: d.wpIndex }, {
+              x: d.startPt.x,
+              y: d.startPt.y,
+              z: Number(newZ.toFixed(2)),
+            });
+            d.moved = true;
+          } else {
+            const p = intersectHorizontalZ(e.clientX, e.clientY, d.startPt.z);
+            if (p) {
+              const snapped = snapAndClampPathPt(p.x, p.y, d.startPt.z);
+              setWaypointRefPt({ kind: d.kind, wpIndex: d.wpIndex }, snapped);
+              d.moved = true;
+            }
+          }
+          const curPt = getWaypointRefPt({ kind: d.kind, wpIndex: d.wpIndex });
+          if (curPt) {
+            document.getElementById('hudHover').textContent = `Przesuwanie: [${curPt.x.toFixed(2)}, ${curPt.y.toFixed(2)}, ${curPt.z.toFixed(2)}] m`;
+          }
+          rebuildTestPath3D();
+          return;
+        }
+        if (e.buttons === 0) updateGhostAt(e.clientX, e.clientY);
+      });
+      window.addEventListener('pointerup', finishWpDrag);
+      window.addEventListener('pointercancel', finishWpDrag);
+      window.addEventListener('blur', finishWpDrag);
+
+      renderer.domElement.addEventListener('pointerup', e => {
+        if (state.draggingWp) {
+          finishWpDrag();
+          return;
+        }
+        const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+        if (dist > 5) return; // to był ruch kamerą
+
+        updateGhostAt(e.clientX, e.clientY);
+        if (!currentPreview) return;
+
+        // PPM: usuń punkt trasy (w trybach trasy) lub matę (w trybie budowania)
+        if (e.button === 2) {
+          if (currentPreview.hitWp) {
+            if (removeWaypointRef(currentPreview.hitWp)) {
+              rebuildTestPath3D();
+              pushHistory();
+            }
+            return;
+          }
+          if (currentPreview.hitKey) {
+            const p = E.parsePanelKey(currentPreview.hitKey);
+            if (p) applyPanelBatch([{ action: 'remove', ...p }]);
+          }
+          return;
+        }
+        if (e.button !== 0) return;
+
+        if (currentPreview.mode === 'path_edit') {
+          if (!currentPreview.hitWp && state.selectedWp) {
+            state.selectedWp = null;
+            rebuildTestPath3D();
+          }
+          return;
+        }
+        if (['start', 'waypoint', 'finish'].includes(currentPreview.mode)) {
+          if (currentPreview.mode === 'start') {
+            state.pathStart = currentPreview.pathPt;
+            state.selectedWp = { kind: 'start', wpIndex: -1 };
+          } else if (currentPreview.mode === 'finish') {
+            state.pathFinish = currentPreview.pathPt;
+            state.selectedWp = { kind: 'finish', wpIndex: -1 };
+          } else {
+            state.pathWaypoints.push({ ...currentPreview.pathPt, auto: false });
+            state.selectedWp = { kind: 'wp', wpIndex: state.pathWaypoints.length - 1 };
+          }
+          rebuildTestPath3D();
+          pushHistory();
+          return;
+        }
+        if (currentPreview.mode === 'erase' && currentPreview.hitKey) {
+          const p = E.parsePanelKey(currentPreview.hitKey);
+          if (p) applyPanelBatch([{ action: 'remove', ...p }]);
+          return;
+        }
+        if (currentPreview.mode === 'paint' && currentPreview.hitKey) {
+          const p = E.parsePanelKey(currentPreview.hitKey);
+          if (p) applyPanelBatch([{ action: 'paint', ...p, colorId: state.activeColor }]);
+          return;
+        }
+        if (currentPreview.valid && currentPreview.items) {
+          applyPanelBatch(currentPreview.items.map(it => ({ action: 'add', ...it, colorId: state.activeColor })));
+        }
+      });
+
+      // Klawiatura
+      window.addEventListener('keydown', e => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+        const k = e.key.toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); document.getElementById('btnUndo').click(); return; }
+        if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); document.getElementById('btnRedo').click(); return; }
+        if (k === '1') selectTool('panel');
+        else if (k === '2') selectTool('column');
+        else if (k === '3') selectTool('corner');
+        else if (k === '4') selectTool('gate');
+        else if (k === '5') selectTool('wall');
+        else if (k === 'x') selectTool('erase');
+        else if (k === 'c') selectTool('paint');
+        else if (k === 'r') rotateAction();
+        else if (k === 'q') setZLock((state.zLock ?? 1) - 1);
+        else if (k === 'e') setZLock((state.zLock ?? -1) + 1);
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    // =========================================================================
+    // PĘTLA RENDEROWANIA
+    // =========================================================================
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      controls.update();
+
+      if (state.simPlaying && state.plannedPoly && state.plannedPoly.lengthM > 0) {
+        state.simDistM = (state.simDistM + dt * state.pathSpeedMs * state.simSpeedMult) % state.plannedPoly.lengthM;
+        updateSimDronePose();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Boot
+    buildArenaScene();
+    buildDroneMesh();
+    initEvents();
+    loadPreset('gate_slalom');
+    animate();
+  </script>
+</body>
+</html>

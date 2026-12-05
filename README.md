@@ -1,0 +1,67 @@
+# DroneTrack Studio — Projektant Torów Przeszkód 3D
+
+Narzędzie do projektowania torów przeszkód z fizycznych **mat piankowych-puzzli 30×30 cm** (o regulowanej grubości `5–30 mm`, domyślnie `20 mm`) w przestrzeni laboratoryjnej **OptiTrack (Z-up [m])**.
+
+---
+
+## 📐 Wymiary klatki i model puzzlowy (Face-Grid)
+
+* **Klatka fizyczna:** `3.0 × 3.0 × 3.0 m` (widoczna jako siatka obrysowa).
+* **Przestrzeń robocza:** `2.4 × 2.4 × 2.4 m` (`8 × 8 × 8` modułów `30 cm` — stały margines `30 cm` od ścian klatki).
+* **Model ściankowy (*Face-Grid*):** każda pojedyncza mata `30 × 30 × T` stawiana jest na płaszczyznach siatki (`VX` / `VY` / `H`), a nie jako pełne sześciany:
+  * **Słupek 30×30 cm:** 4 ściany na piętro (bez podwójnego liczenia).
+  * **Narożnik L:** 2 prostopadłe maty spięte pod kątem `90°`.
+  * **Kontrola stabilności puzzli:** aplikacja analizuje graf połączeń krawędziowych i ostrzega przed elementami lewitującymi (czerwone krawędzie) oraz ścianami pionowymi bez podparcia pod kątem `90°` (bursztynowe krawędzie).
+
+---
+
+## 🚀 Uruchamianie
+
+Otwórz plik `index.html` bezpośrednio w przeglądarce (dwuklik w Finderze) lub przez lokalny serwer HTTP:
+
+```bash
+cd /Users/michalskoczylas/Documents/studia/thesis/nanocockpit/tools/course_designer
+python3 -m http.server 8090
+```
+
+---
+
+## ⌨️ Skróty klawiszowe i sterowanie
+
+| Klawisz / Akcja | Funkcja |
+| --- | --- |
+| `1` – `5` | Narzędzia: `1` Mata, `2` Słupek, `3` Narożnik L, `4` Bramka, `5` Ścianka |
+| `X` / `C` | `X` Gumka (lub PPM na matę w trybie budowania), `C` Malowanie kolorem |
+| `R` | Obrót orientacji maty (`VX → VY → H`) lub obrót prefaba |
+| `Q` / `E` | Zmiana zablokowanego poziomu wysokości `Z` (piętro `0..8`) |
+| `Ctrl+Z` / `Ctrl+Y` | Cofnij / Ponów |
+| Prawy drag / Scroll | Obrót kamery 3D / Zoom |
+
+---
+
+## 🛸 Planer toru przelotu 3D (zakładka „Trasa 3D”)
+
+W prawym panelu w zakładce **Trasa 3D** można projektować i weryfikować trasę przelotu drona Crazyflie przez zbudowany tor przeszkód:
+
+* **Edycja ręczna i w 3D:** stawiaj punkty `Start`, `Punkt` pośredni i `Meta` na wybranej płaszczyźnie wysokości `Z` (z opcjonalnym przyciąganiem do siatki `15 cm`). Narzędzie **Przesuń** pozwala przeciągać punkty w 3D (`LPM` w poziomie, `Shift + LPM` zmiana wysokości `Z`, `PPM` usunięcie punktu), a lista punktów umożliwia precyzyjną edycję współrzędnych `X/Y/Z` i zmianę kolejności.
+* **Automatyczne planowanie A* 3D (`Wyznacz trasę (A* 3D)`):** wyznacza bezkolizyjną trasę pomiędzy `Startem`, opcjonalnymi checkpointami użytkownika i `Metą`, uwzględniając wymiary drona (`Szer`, `Wys`) oraz zadany margines bezpieczeństwa (`Marg.`).
+* **Tryby geometrii i podgląd gestów:**
+  * **Płynna 3D:** gładka krzywa Catmull-Rom 3D z weryfikacją braku ścinania narożników.
+  * **Osiowa (Gesty):** odcinki wzdłuż osi `X/Y/Z` klatki OptiTrack z automatycznym wyliczeniem sekwencji komend lotu i gestów Crazyflie (`takeoff`, `forward`, `back`, `left`, `right`, `up`, `down`, `land`) oraz szacowanego czasu przelotu.
+* **Kolorowanie prześwitów i symulacja:** odcinki trasy są kolorowane na bieżąco (`cyjan` = bezpieczny prześwit, `bursztyn` = poniżej marginesu, `czerwony` = kolizja), a symulacja pozwala odtworzyć lot z regulacją tempa (`1×`, `2×`, `4×`) i suwakiem czasu.
+
+---
+
+## 🔗 Przepływ pracy z analizą po locie (`plot_flight_data.py`)
+
+1. Zaprojektuj tor w `index.html` (opcjonalnie wczytaj wcześniejsze logi `flight_session_*.csv` w zakładce **Logi CSV** i kliknij **Dopasuj środek klatki do logów**).
+2. Kliknij **Eksport STEP (.stp)** — otrzymasz plik CAD `Z-up` w milimetrach (w tym samym układzie współrzędnych co OptiTrack).
+3. Nałóż wyeksportowany tor na wykresy z lotu:
+
+```bash
+cd /Users/michalskoczylas/Documents/studia/thesis/nanocockpit/tools/tracking
+python3 plot_flight_data.py \
+  --csv flight_logs/FL_log_03122026/flight_session_20261203_140705.csv \
+  --step ../course_designer/courses/bramka_slalom_klatka_240.stp \
+  --open
+```

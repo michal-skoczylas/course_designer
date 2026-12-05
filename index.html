@@ -29,6 +29,7 @@
     }
   </script>
   <script src="./engine.js"></script>
+  <script src="./examples.js"></script>
   <style>
     html, body {
       margin: 0;
@@ -365,12 +366,74 @@
         </button>
         <input type="file" id="csvFileInput" accept=".csv" multiple class="hidden" />
 
+        <button id="btnLoadSampleFlight" class="w-full py-1.5 bg-gradient-to-r from-violet-600/40 to-cyan-600/40 hover:from-violet-600/60 hover:to-cyan-600/60 border border-violet-500/60 text-violet-100 rounded-lg text-[11px] font-semibold">
+          📊 Przykładowy lot (03.12) + plan porównawczy
+        </button>
+
         <button id="btnCenterCageToLogs" class="w-full py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-[11px] font-medium disabled:opacity-40" disabled>
           🎯 Dopasuj środek klatki do logów
         </button>
 
+        <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-300">
+          <input id="chkShowDeviations" type="checkbox" checked class="rounded" />
+          <span>Pokaż maks. odchyłkę od planu w 3D</span>
+        </label>
+
+        <!-- Odtwarzanie porównawcze: Faktyczny vs Duch (Plan) -->
+        <div id="dualPlaybackBox" class="bg-slate-900/80 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 text-[10px] font-bold uppercase text-slate-300">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-orange-500 inline-block"></span>LOT</span>
+              <span class="text-slate-500">vs</span>
+              <span class="flex items-center gap-1 text-cyan-300"><span class="w-2 h-2 rounded-full border border-cyan-400 bg-cyan-400/30 inline-block"></span>DUCH</span>
+            </div>
+            <span id="dualTimeVal" class="font-mono text-[10px] text-cyan-300">0.0 / 0.0 s</span>
+          </div>
+
+          <select id="dualLogSelect" class="w-full bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-slate-200 truncate">
+            <option value="">-- Brak wczytanego logu --</option>
+          </select>
+
+          <label class="flex flex-col text-[10px] text-slate-400">Synchronizacja Ducha (Plan)
+            <select id="dualSyncSelect" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-slate-200 mt-0.5">
+              <option value="progress" selected>Postęp trasy (0–100%)</option>
+              <option value="nearest">Najbliższy punkt planu</option>
+              <option value="time">Czasowy (1:1 wg prędkości planu)</option>
+            </select>
+          </label>
+
+          <div class="flex items-center justify-between gap-2 text-[10px] text-slate-300">
+            <label class="flex items-center gap-1 cursor-pointer">
+              <input id="chkDualTrimIdle" type="checkbox" checked class="rounded" />
+              <span>Pomiń postój</span>
+            </label>
+            <label class="flex items-center gap-1 cursor-pointer">
+              <input id="chkDualTether" type="checkbox" checked class="rounded" />
+              <span>Linia odchyłki</span>
+            </label>
+          </div>
+
+          <div class="flex gap-1">
+            <button id="btnDualPlay" class="flex-1 py-1.5 bg-gradient-to-r from-orange-600/85 to-cyan-600/85 hover:from-orange-500 hover:to-cyan-500 text-white rounded-lg font-semibold text-[11px] disabled:opacity-40" disabled>▶ Odtwórz oba</button>
+            <button id="btnDualStop" title="Zatrzymaj i resetuj" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-slate-200 text-[11px] disabled:opacity-40" disabled>⏹</button>
+            <select id="dualSpeedSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-1.5 text-[11px] font-mono text-slate-200">
+              <option value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="4" selected>4×</option>
+              <option value="8">8×</option>
+            </select>
+          </div>
+
+          <input id="dualProgressSlider" type="range" min="0" max="1000" value="0" class="w-full" disabled />
+
+          <div class="flex items-center justify-between text-[10px] font-mono pt-0.5">
+            <span id="dualErrVal" class="text-slate-400">Odchyłka 3D: --</span>
+            <span id="dualCmdVal" class="text-slate-400">Komenda: --</span>
+          </div>
+        </div>
+
         <div id="csvLogsList" class="space-y-2">
-          <p class="text-[11px] text-slate-500 italic">Wczytaj jeden lub kilka plików CSV z `flight_logs/`, aby sprawdzić jak trasy mieszczą się w torze przeszkód i klatce.</p>
+          <p class="text-[11px] text-slate-500 italic">Wczytaj jeden lub kilka plików CSV z `flight_logs/`, aby porównać faktyczny przelot z trasą zaplanowaną.</p>
         </div>
       </div>
 
@@ -529,6 +592,7 @@
 
       showHoverPlane: true,
       showStability: true,
+      showDeviations: true,
 
       pathHeightM: 0.55,
       pathSnapGrid: true,
@@ -546,6 +610,15 @@
       simPlaying: false,
       simDistM: 0,
       simSpeedMult: 2,
+
+      dualPlaying: false,
+      dualTimeS: 0,
+      dualSpeedMult: 4,
+      dualSyncMode: 'progress',
+      dualTrimIdle: true,
+      dualShowTether: true,
+      dualLogId: null,
+      dualActiveLog: null,
 
       csvLogs: [], // [{ id, name, color, visible, data, eval }]
 
@@ -604,7 +677,10 @@
     const pathGroup = new THREE.Group();
     const csvGroup = new THREE.Group();
     const droneGroup = new THREE.Group();
-    scene.add(arenaGroup, panelsGroup, selectionGroup, ghostGroup, pathGroup, csvGroup, droneGroup);
+    const actualDroneGroup = new THREE.Group();
+    const ghostDroneGroup = new THREE.Group();
+    const dualTetherGroup = new THREE.Group();
+    scene.add(arenaGroup, panelsGroup, selectionGroup, ghostGroup, pathGroup, csvGroup, droneGroup, actualDroneGroup, ghostDroneGroup, dualTetherGroup);
 
     function disableRaycast(obj) {
       obj.raycast = () => {};
@@ -785,40 +861,98 @@
         `Robocza: ${(wb.w).toFixed(1)}×${(wb.d).toFixed(1)} m (T=${cfg.thicknessMm}mm)`;
     }
 
-    function buildDroneMesh() {
-      disposeGroup(droneGroup);
+    function createDroneModel(targetGroup, { bodyColor, cageColor, noseColor, opacity = 1.0, labelText = '', labelColor = '#ffffff' }) {
+      disposeGroup(targetGroup);
       const cfg = state.config;
       const w = cfg.droneWcm / 100;
       const h = cfg.droneHcm / 100;
+      const isGhost = opacity < 1.0;
 
       const body = new THREE.Mesh(
         new THREE.BoxGeometry(w * 0.45, h * 0.55, w * 0.45),
-        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.3, roughness: 0.4 })
+        new THREE.MeshStandardMaterial({
+          color: bodyColor,
+          metalness: isGhost ? 0.1 : 0.3,
+          roughness: 0.4,
+          transparent: isGhost,
+          opacity,
+          depthWrite: !isGhost,
+        })
       );
-      droneGroup.add(body);
+      targetGroup.add(body);
 
       const cage = new THREE.LineSegments(
         new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, w)),
-        new THREE.LineBasicMaterial({ color: 0x38bdf8 })
+        new THREE.LineBasicMaterial({
+          color: cageColor,
+          transparent: isGhost,
+          opacity: isGhost ? Math.min(1, opacity + 0.35) : 1.0,
+        })
       );
-      droneGroup.add(cage);
+      targetGroup.add(cage);
 
       const rPos = w * 0.36;
       const rGeo = new THREE.CylinderGeometry(w * 0.22, w * 0.22, 0.008, 16);
-      const rMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55 });
+      const rMat = new THREE.MeshBasicMaterial({
+        color: isGhost ? cageColor : 0x94a3b8,
+        transparent: true,
+        opacity: isGhost ? opacity * 0.65 : 0.55,
+        depthWrite: !isGhost,
+      });
       [[-rPos, -rPos], [rPos, -rPos], [-rPos, rPos], [rPos, rPos]].forEach(([rx, rz]) => {
         const rot = new THREE.Mesh(rGeo, rMat);
         rot.position.set(rx, h * 0.32, rz);
-        droneGroup.add(rot);
+        targetGroup.add(rot);
       });
-      // Wskaźnik przodu drona (+Z lokalne)
+
       const noseGeo = new THREE.ConeGeometry(w * 0.12, w * 0.28, 12);
       noseGeo.rotateX(Math.PI / 2);
-      const nose = new THREE.Mesh(noseGeo, new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+      const nose = new THREE.Mesh(
+        noseGeo,
+        new THREE.MeshBasicMaterial({
+          color: noseColor,
+          transparent: isGhost,
+          opacity: isGhost ? Math.min(1, opacity + 0.2) : 1.0,
+          depthWrite: !isGhost,
+        })
+      );
       nose.position.set(0, 0, w * 0.38);
-      droneGroup.add(nose);
-      disableRaycast(droneGroup);
-      droneGroup.visible = false;
+      targetGroup.add(nose);
+
+      if (labelText) {
+        const sp = createTextSprite(labelText, labelColor);
+        sp.scale.set(0.32, 0.08, 1);
+        sp.position.set(0, h * 0.55 + 0.08, 0);
+        targetGroup.add(sp);
+      }
+
+      disableRaycast(targetGroup);
+      targetGroup.visible = false;
+    }
+
+    function buildDroneMesh() {
+      createDroneModel(droneGroup, {
+        bodyColor: 0x0ea5e9,
+        cageColor: 0x38bdf8,
+        noseColor: 0x22c55e,
+        opacity: 1.0,
+      });
+      createDroneModel(actualDroneGroup, {
+        bodyColor: 0xf97316,
+        cageColor: 0xfbbf24,
+        noseColor: 0xef4444,
+        opacity: 1.0,
+        labelText: 'LOT',
+        labelColor: '#fbbf24',
+      });
+      createDroneModel(ghostDroneGroup, {
+        bodyColor: 0x22d3ee,
+        cageColor: 0x67e8f9,
+        noseColor: 0x34d399,
+        opacity: 0.34,
+        labelText: 'DUCH',
+        labelColor: '#67e8f9',
+      });
     }
 
     // =========================================================================
@@ -1988,6 +2122,7 @@
       }
       renderCommandPlan(cmdPlan);
       updateSimDronePose();
+      recheckCsvLogs();
     }
 
     function recheckCsvLogs() {
@@ -1997,13 +2132,18 @@
       document.getElementById('btnCenterCageToLogs').disabled = state.csvLogs.length === 0;
 
       if (state.csvLogs.length === 0) {
-        listEl.innerHTML = '<p class="text-[11px] text-slate-500 italic">Wczytaj jeden lub kilka plików CSV z `flight_logs/`, aby sprawdzić jak trasy mieszczą się w torze przeszkód i klatce.</p>';
+        listEl.innerHTML = '<p class="text-[11px] text-slate-500 italic">Wczytaj jeden lub kilka plików CSV z `flight_logs/`, aby porównać faktyczny przelot z trasą zaplanowaną.</p>';
+        syncDualPlaybackSources();
         return;
       }
+
+      const plannedSampled = state.plannedPoly && state.plannedPoly.sampled.length >= 2 ? state.plannedPoly.sampled : null;
 
       listEl.innerHTML = '';
       state.csvLogs.forEach(entry => {
         entry.eval = E.evaluateTrajectoryAgainstPanels(entry.data.points, state.panels, state.config);
+        entry.cmp = plannedSampled ? E.compareTrajectoryToPlan(entry.data.points, plannedSampled) : null;
+
         if (entry.visible) {
           const pts3 = entry.data.points.map(p => new THREE.Vector3(...E.otToThree(p.x, p.y, p.z)));
           const lineGeo = new THREE.BufferGeometry().setFromPoints(pts3);
@@ -2011,6 +2151,27 @@
           const line = new THREE.Line(lineGeo, lineMat);
           line.raycast = () => {};
           csvGroup.add(line);
+
+          if (state.showDeviations && entry.cmp && entry.cmp.maxErrorPair) {
+            const pair = entry.cmp.maxErrorPair;
+            const pA = new THREE.Vector3(...E.otToThree(pair.actual.x, pair.actual.y, pair.actual.z));
+            const pB = new THREE.Vector3(...E.otToThree(pair.planned.x, pair.planned.y, pair.planned.z));
+            const devGeo = new THREE.BufferGeometry().setFromPoints([pA, pB]);
+            const devMat = new THREE.LineBasicMaterial({ color: 0xe879f9 });
+            const devLine = new THREE.Line(devGeo, devMat);
+            devLine.raycast = () => {};
+            csvGroup.add(devLine);
+
+            [pA, pB].forEach(pt3 => {
+              const dot = new THREE.Mesh(
+                new THREE.SphereGeometry(0.024, 10, 10),
+                new THREE.MeshBasicMaterial({ color: 0xe879f9 })
+              );
+              dot.position.copy(pt3);
+              dot.raycast = () => {};
+              csvGroup.add(dot);
+            });
+          }
         }
 
         const ev = entry.eval;
@@ -2020,8 +2181,15 @@
           else badge = `<span class="text-emerald-400 font-mono">min ${ev.minClearanceCm.toFixed(1)} cm</span>`;
         }
 
+        const cmpHtml = entry.cmp
+          ? `<div class="flex justify-between text-[10px] text-fuchsia-300 font-mono bg-fuchsia-950/30 border border-fuchsia-800/40 rounded px-1.5 py-0.5">
+               <span>RMSE: ${entry.cmp.rmseCm.toFixed(1)} cm</span>
+               <span>Maks. odch.: ${entry.cmp.maxErrorCm.toFixed(1)} cm</span>
+             </div>`
+          : '';
+
         const card = document.createElement('div');
-        card.className = 'p-2 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1';
+        card.className = 'p-2 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1.5';
         card.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <label class="flex items-center gap-1.5 cursor-pointer truncate">
@@ -2035,6 +2203,10 @@
             <span>${entry.data.duration} s (${entry.data.rawCount} próbek)</span>
             ${badge}
           </div>
+          ${cmpHtml}
+          <button class="csv-to-plan-btn w-full py-1 bg-slate-800 hover:bg-cyan-700/60 border border-slate-700 rounded text-[10px] font-medium text-cyan-200" data-id="${entry.id}">
+            ✨ Utwórz uproszczony plan z tego logu
+          </button>
         `;
         listEl.appendChild(card);
       });
@@ -2051,6 +2223,174 @@
           recheckCsvLogs();
         });
       });
+      listEl.querySelectorAll('.csv-to-plan-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const item = state.csvLogs.find(x => x.id === e.target.dataset.id);
+          if (!item) return;
+          const plan = E.extractSimplifiedPlanFromLog(item.data.points, 0.14);
+          state.pathStart = plan.start;
+          state.pathWaypoints = plan.waypoints;
+          state.pathFinish = plan.finish;
+          state.selectedWp = null;
+          rebuildTestPath3D();
+          pushHistory();
+          showToast(`Utworzono uproszczony plan z logu: ${item.name}`, 'success');
+        });
+      });
+
+      syncDualPlaybackSources();
+    }
+
+    function stopDualPlayback() {
+      state.dualPlaying = false;
+      state.dualTimeS = 0;
+      actualDroneGroup.visible = false;
+      ghostDroneGroup.visible = false;
+      disposeGroup(dualTetherGroup);
+      document.getElementById('btnDualPlay').textContent = '▶ Odtwórz oba';
+      updateDualPlaybackPose();
+    }
+
+    function syncDualPlaybackSources() {
+      const sel = document.getElementById('dualLogSelect');
+      const btnPlay = document.getElementById('btnDualPlay');
+      const btnStop = document.getElementById('btnDualStop');
+      const slider = document.getElementById('dualProgressSlider');
+
+      sel.innerHTML = '';
+      if (state.csvLogs.length === 0) {
+        sel.innerHTML = '<option value="">-- Brak wczytanego logu --</option>';
+        state.dualLogId = null;
+        state.dualActiveLog = null;
+        state.dualPlaying = false;
+        state.dualTimeS = 0;
+        btnPlay.disabled = true;
+        btnStop.disabled = true;
+        slider.disabled = true;
+        btnPlay.textContent = '▶ Odtwórz oba';
+        updateDualPlaybackPose();
+        return;
+      }
+
+      state.csvLogs.forEach(entry => {
+        const opt = document.createElement('option');
+        opt.value = entry.id;
+        opt.textContent = entry.name;
+        sel.appendChild(opt);
+      });
+
+      if (!state.dualLogId || !state.csvLogs.some(x => x.id === state.dualLogId)) {
+        state.dualLogId = state.csvLogs[0].id;
+      }
+      sel.value = state.dualLogId;
+
+      const entry = state.csvLogs.find(x => x.id === state.dualLogId);
+      state.dualActiveLog = entry ? E.getActiveFlightWindow(entry.data.points, state.dualTrimIdle) : null;
+
+      const hasLog = Boolean(state.dualActiveLog && state.dualActiveLog.points.length >= 2);
+      btnPlay.disabled = !hasLog;
+      btnStop.disabled = !hasLog;
+      slider.disabled = !hasLog;
+      if (hasLog && state.dualTimeS > state.dualActiveLog.durationS) {
+        state.dualTimeS = 0;
+      }
+      updateDualPlaybackPose();
+    }
+
+    function updateDualPlaybackPose() {
+      disposeGroup(dualTetherGroup);
+      const log = state.dualActiveLog;
+      const timeEl = document.getElementById('dualTimeVal');
+      const errEl = document.getElementById('dualErrVal');
+      const cmdEl = document.getElementById('dualCmdVal');
+      const slider = document.getElementById('dualProgressSlider');
+
+      if (!log || log.points.length < 2) {
+        actualDroneGroup.visible = false;
+        ghostDroneGroup.visible = false;
+        timeEl.textContent = '0.0 / 0.0 s';
+        errEl.textContent = 'Odchyłka 3D: --';
+        errEl.className = 'text-slate-400';
+        cmdEl.textContent = 'Komenda: --';
+        slider.value = 0;
+        return;
+      }
+
+      const dur = Math.max(0.01, log.durationS);
+      const actPose = E.sampleFlightLogAtTime(log, state.dualTimeS);
+      if (!actPose) return;
+
+      timeEl.textContent = `${actPose.tRel.toFixed(1)} / ${dur.toFixed(1)} s`;
+      slider.value = Math.round((actPose.tRel / dur) * 1000);
+      cmdEl.textContent = `Komenda: ${actPose.cmd || 'none'}`;
+
+      const showDrones = state.dualPlaying || state.dualTimeS > 0;
+      if (!showDrones) {
+        actualDroneGroup.visible = false;
+        ghostDroneGroup.visible = false;
+        errEl.textContent = 'Odchyłka 3D: --';
+        errEl.className = 'text-slate-400';
+        return;
+      }
+
+      // 1. Pozycja normalnego drona (Faktyczny z logu)
+      actualDroneGroup.visible = true;
+      const act3 = E.otToThree(actPose.x, actPose.y, actPose.z);
+      actualDroneGroup.position.set(...act3);
+      if (Math.hypot(actPose.tx, actPose.ty) > 1e-3) {
+        actualDroneGroup.rotation.y = Math.atan2(actPose.tx, -actPose.ty);
+      }
+
+      // 2. Pozycja drona „Duch” (Plan)
+      const poly = state.plannedPoly;
+      if (!poly || !poly.sampled || poly.sampled.length < 2) {
+        ghostDroneGroup.visible = false;
+        errEl.textContent = 'Brak zaplanowanej trasy';
+        errEl.className = 'text-slate-400';
+        return;
+      }
+
+      let ghostPose = null;
+      if (state.dualSyncMode === 'nearest') {
+        ghostPose = E.projectPointOntoPolyline(actPose, poly.sampled);
+      } else if (state.dualSyncMode === 'time') {
+        ghostPose = E.samplePlannedAtDist(poly.sampled, Math.min(poly.lengthM, actPose.tRel * state.pathSpeedMs));
+      } else {
+        const frac = log.totalDistM > 1e-4 ? (actPose.s / log.totalDistM) : (actPose.tRel / dur);
+        ghostPose = E.samplePlannedAtDist(poly.sampled, frac * poly.lengthM);
+      }
+
+      if (!ghostPose) {
+        ghostDroneGroup.visible = false;
+        return;
+      }
+
+      ghostDroneGroup.visible = true;
+      const gh3 = E.otToThree(ghostPose.x, ghostPose.y, ghostPose.z);
+      ghostDroneGroup.position.set(...gh3);
+      if (state.pathMode === 'axial') {
+        const basis = E.HEADING_BASIS[state.pathHeading] || E.HEADING_BASIS['+Y'];
+        ghostDroneGroup.rotation.y = Math.atan2(basis.forward[0], -basis.forward[1]);
+      } else if (Math.hypot(ghostPose.tx, ghostPose.ty) > 1e-3) {
+        ghostDroneGroup.rotation.y = Math.atan2(ghostPose.tx, -ghostPose.ty);
+      }
+
+      const errCm = Math.hypot(actPose.x - ghostPose.x, actPose.y - ghostPose.y, actPose.z - ghostPose.z) * 100.0;
+      errEl.textContent = `Odchyłka 3D: ${errCm.toFixed(1)} cm`;
+      errEl.className = errCm < 10
+        ? 'text-emerald-400 font-semibold'
+        : (errCm < 20 ? 'text-amber-400 font-semibold' : 'text-fuchsia-400 font-semibold');
+
+      if (state.dualShowTether) {
+        const vA = new THREE.Vector3(...act3);
+        const vB = new THREE.Vector3(...gh3);
+        const tether = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([vA, vB]),
+          new THREE.LineBasicMaterial({ color: 0xe879f9 })
+        );
+        tether.raycast = () => {};
+        dualTetherGroup.add(tether);
+      }
     }
 
     // =========================================================================
@@ -2368,7 +2708,106 @@
         showToast('Wyeksportowano schemat PNG.', 'success');
       });
 
-      // Logi CSV
+      // Logi CSV & Odtwarzacz porównawczy (Faktyczny vs Duch)
+      document.getElementById('chkShowDeviations').addEventListener('change', e => {
+        state.showDeviations = e.target.checked;
+        recheckCsvLogs();
+      });
+
+      document.getElementById('dualLogSelect').addEventListener('change', e => {
+        state.dualLogId = e.target.value || null;
+        state.dualPlaying = false;
+        state.dualTimeS = 0;
+        document.getElementById('btnDualPlay').textContent = '▶ Odtwórz oba';
+        syncDualPlaybackSources();
+      });
+      document.getElementById('dualSyncSelect').addEventListener('change', e => {
+        state.dualSyncMode = e.target.value;
+        updateDualPlaybackPose();
+      });
+      document.getElementById('chkDualTrimIdle').addEventListener('change', e => {
+        state.dualTrimIdle = e.target.checked;
+        state.dualTimeS = 0;
+        syncDualPlaybackSources();
+      });
+      document.getElementById('chkDualTether').addEventListener('change', e => {
+        state.dualShowTether = e.target.checked;
+        updateDualPlaybackPose();
+      });
+      document.getElementById('dualSpeedSelect').addEventListener('change', e => {
+        state.dualSpeedMult = parseFloat(e.target.value) || 4;
+      });
+      document.getElementById('btnDualPlay').addEventListener('click', () => {
+        if (!state.dualActiveLog || state.dualActiveLog.points.length < 2) {
+          showToast('Najpierw wczytaj log CSV lub kliknij „Przykładowy lot (03.12)”.', 'error');
+          return;
+        }
+        if (state.simPlaying) {
+          state.simPlaying = false;
+          droneGroup.visible = false;
+          document.getElementById('btnSimFlight').textContent = '▶ Symuluj';
+        }
+        state.dualPlaying = !state.dualPlaying;
+        if (state.dualPlaying && state.dualTimeS === 0) {
+          state.dualTimeS = 0.001;
+        }
+        document.getElementById('btnDualPlay').textContent = state.dualPlaying ? '⏸ Pauza' : '▶ Odtwórz oba';
+        updateDualPlaybackPose();
+      });
+      document.getElementById('btnDualStop').addEventListener('click', () => {
+        stopDualPlayback();
+      });
+      document.getElementById('dualProgressSlider').addEventListener('input', e => {
+        if (!state.dualActiveLog) return;
+        const frac = parseInt(e.target.value, 10) / 1000;
+        state.dualTimeS = Math.max(0.001, frac * state.dualActiveLog.durationS);
+        updateDualPlaybackPose();
+      });
+
+      document.getElementById('btnLoadSampleFlight').addEventListener('click', () => {
+        const ex = window.DroneTrackExamples;
+        if (!ex || !ex.sampleLogCsv) {
+          showToast('Brak danych przykładowego lotu (examples.js).', 'error');
+          return;
+        }
+        try {
+          const parsed = E.parseFlightCsv(ex.sampleLogCsv, ex.sampleLogName);
+          let entry = state.csvLogs.find(x => x.name === ex.sampleLogName);
+          if (!entry) {
+            const idx = state.csvLogs.length;
+            entry = {
+              id: `sample_${Date.now()}`,
+              name: ex.sampleLogName,
+              color: LOG_COLORS[idx % LOG_COLORS.length],
+              visible: true,
+              data: parsed,
+              eval: null,
+            };
+            state.csvLogs.push(entry);
+          }
+          state.dualLogId = entry.id;
+          state.dualTimeS = 0;
+          state.dualPlaying = false;
+          document.getElementById('btnDualPlay').textContent = '▶ Odtwórz oba';
+          const np = E.normalizePath(ex.samplePlannedPath);
+          state.pathMode = np.mode;
+          state.pathHeading = np.heading;
+          state.pathSpeedMs = np.speedMs;
+          state.pathStart = np.start;
+          state.pathWaypoints = np.waypoints;
+          state.pathFinish = np.finish;
+          state.selectedWp = null;
+          state.simPlaying = false;
+          state.simDistM = 0;
+          syncPathControlsUI();
+          rebuildTestPath3D();
+          pushHistory();
+          showToast('Wczytano przykładowy lot faktyczny + podobny plan porównawczy. Kliknij „▶ Odtwórz oba”.', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
       document.getElementById('btnLoadCsv').addEventListener('click', () => document.getElementById('csvFileInput').click());
       document.getElementById('csvFileInput').addEventListener('change', e => {
         const files = Array.from(e.target.files || []);
@@ -2513,6 +2952,9 @@
         if (!state.plannedPoly || state.plannedPoly.sampled.length < 2) {
           showToast('Najpierw ustaw min. Start i Metę w zakładce Trasa 3D.', 'error');
           return;
+        }
+        if (state.dualPlaying) {
+          stopDualPlayback();
         }
         state.simPlaying = !state.simPlaying;
         droneGroup.visible = true;
@@ -2935,6 +3377,12 @@
       if (state.simPlaying && state.plannedPoly && state.plannedPoly.lengthM > 0) {
         state.simDistM = (state.simDistM + dt * state.pathSpeedMs * state.simSpeedMult) % state.plannedPoly.lengthM;
         updateSimDronePose();
+      }
+
+      if (state.dualPlaying && state.dualActiveLog && state.dualActiveLog.durationS > 0) {
+        state.dualTimeS = (state.dualTimeS + dt * state.dualSpeedMult) % state.dualActiveLog.durationS;
+        if (state.dualTimeS < 1e-4) state.dualTimeS = 0.001;
+        updateDualPlaybackPose();
       }
 
       renderer.render(scene, camera);

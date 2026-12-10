@@ -60,7 +60,20 @@ W prawym panelu w zakładce **Trasa 3D** można projektować i weryfikować tras
 
 Narzędzie `live_bridge.py` odbiera w czasie rzeczywistym ramki pozycji z OptiTrack (`UDP :12111`) oraz telemetrię kontrolera gestów Crazyflie (`UDP :12112`) i przesyła je przez WebSocket (`/ws`, domyślnie `30 Hz`) do sceny 3D w przeglądarce. Gniazda UDP używają `SO_REUSEPORT`, dzięki czemu mostek może działać równolegle obok `optitrack_flight_logger.py` bez konfliktu portów.
 
-### 1. Tryb laboratoryjny (z rzeczywistym OptiTrackiem)
+### 0. Szybki start jednym poleceniem (`launch_flight_system.py`)
+
+W katalogu głównym `nanocockpit/` znajduje się zintegrowany launcher w stylu ROS, który jednym poleceniem odpala **Live Bridge**, otwiera **DroneTrack Studio** z automatycznym połączeniem (`?live=1`) oraz uruchamia **kontroler lotu gestami** (i opcjonalny logger CSV):
+
+```bash
+cd /Users/michalskoczylas/Documents/studia/thesis/nanocockpit
+python3 launch_flight_system.py                 # Tryb laboratoryjny (OptiTrack + Crazyflie + Live 3D)
+python3 launch_flight_system.py --with-logger   # Laboratorium + automatyczny zapis logów CSV
+python3 launch_flight_system.py --sim           # Test przy biurku (Demo OptiTrack + kamerka + --dry-run)
+```
+
+Wciśnięcie `Ctrl+C` (lub zamknięcie kontrolera klawiszem `q`) bezpiecznie zatrzymuje kolejno kontroler, logger i mostek.
+
+### 1. Tryb laboratoryjny (uruchamiany ręcznie)
 
 ```bash
 cd /Users/michalskoczylas/Documents/studia/thesis/nanocockpit/tools/course_designer

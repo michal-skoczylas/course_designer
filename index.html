@@ -4605,6 +4605,16 @@
     buildDroneMesh();
     initEvents();
     loadPreset('gate_slalom');
+
+    const bootParams = new URLSearchParams(window.location.search);
+    if (bootParams.get('demo_plan') === '1' && window.DroneTrackExamples?.samplePlannedPath) {
+      document.getElementById('btnLiveLoadDemoPlan').click();
+    }
+    if (bootParams.get('live') === '1') {
+      switchTab('live');
+      connectLiveWs();
+    }
+
     animate();
   </script>
 </body>

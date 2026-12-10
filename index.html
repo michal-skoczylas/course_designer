@@ -2022,6 +2022,11 @@
       };
     }
 
+    function getFixedHeadingYawRad() {
+      const basis = E.HEADING_BASIS[state.pathHeading] || E.HEADING_BASIS['+Y'];
+      return Math.atan2(basis.forward[0], -basis.forward[1]);
+    }
+
     function updateSimDronePose() {
       const poly = state.plannedPoly;
       const totalLen = poly ? poly.lengthM : 0;
@@ -2041,16 +2046,7 @@
 
       const [tx, ty, tz] = E.otToThree(pose.x, pose.y, pose.z);
       droneGroup.position.set(tx, ty, tz);
-
-      if (state.pathMode === 'axial') {
-        const basis = E.HEADING_BASIS[state.pathHeading] || E.HEADING_BASIS['+Y'];
-        droneGroup.rotation.y = Math.atan2(basis.forward[0], -basis.forward[1]);
-      } else {
-        const [ftx, , ftz] = E.otToThree(pose.tx, pose.ty, pose.tz);
-        if (Math.hypot(ftx, ftz) > 1e-4) {
-          droneGroup.rotation.y = Math.atan2(ftx, ftz);
-        }
-      }
+      droneGroup.rotation.y = getFixedHeadingYawRad();
 
       const curT = state.simDistM / state.pathSpeedMs;
       document.getElementById('simTimeVal').textContent = `${curT.toFixed(1)} / ${totalTime.toFixed(1)} s`;
@@ -2837,8 +2833,10 @@
       actualDroneGroup.visible = true;
       const act3 = E.otToThree(actPose.x, actPose.y, actPose.z);
       actualDroneGroup.position.set(...act3);
-      if (Math.hypot(actPose.tx, actPose.ty) > 1e-3) {
-        actualDroneGroup.rotation.y = Math.atan2(actPose.tx, -actPose.ty);
+      if (Number.isFinite(actPose.yaw)) {
+        actualDroneGroup.rotation.y = Math.PI / 2 + actPose.yaw;
+      } else {
+        actualDroneGroup.rotation.y = getFixedHeadingYawRad();
       }
 
       // 2. Pozycja drona „Duch” (Plan)
@@ -2868,12 +2866,7 @@
       ghostDroneGroup.visible = true;
       const gh3 = E.otToThree(ghostPose.x, ghostPose.y, ghostPose.z);
       ghostDroneGroup.position.set(...gh3);
-      if (state.pathMode === 'axial') {
-        const basis = E.HEADING_BASIS[state.pathHeading] || E.HEADING_BASIS['+Y'];
-        ghostDroneGroup.rotation.y = Math.atan2(basis.forward[0], -basis.forward[1]);
-      } else if (Math.hypot(ghostPose.tx, ghostPose.ty) > 1e-3) {
-        ghostDroneGroup.rotation.y = Math.atan2(ghostPose.tx, -ghostPose.ty);
-      }
+      ghostDroneGroup.rotation.y = getFixedHeadingYawRad();
 
       const errCm = Math.hypot(actPose.x - ghostPose.x, actPose.y - ghostPose.y, actPose.z - ghostPose.z) * 100.0;
       errEl.textContent = `Odchyłka 3D: ${errCm.toFixed(1)} cm`;
@@ -3149,16 +3142,10 @@
         const yawRadEnu = Math.abs(rawYaw) > 6.35 ? (rawYaw * Math.PI) / 180 : rawYaw;
         L.yawRad = Math.PI / 2 + yawRadEnu;
         yawDeg = Math.round((yawRadEnu * 180) / Math.PI);
-      } else if (L.lastPosForYaw) {
-        const dx = x - L.lastPosForYaw.x;
-        const dy = y - L.lastPosForYaw.y;
-        if (Math.hypot(dx, dy) > 0.005) {
-          L.yawRad = Math.atan2(dx, -dy);
-          yawDeg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
-          L.lastPosForYaw = { x, y, z };
-        }
       } else {
-        L.lastPosForYaw = { x, y, z };
+        const basis = E.HEADING_BASIS[state.pathHeading] || E.HEADING_BASIS['+Y'];
+        L.yawRad = getFixedHeadingYawRad();
+        yawDeg = Math.round((Math.atan2(basis.forward[1], basis.forward[0]) * 180) / Math.PI);
       }
       document.getElementById('liveYawVal').textContent = `${yawDeg}°`;
 
@@ -3236,12 +3223,7 @@
           const g3 = E.otToThree(proj.x, proj.y, proj.z);
           ghostDroneGroup.visible = true;
           ghostDroneGroup.position.set(...g3);
-          if (state.pathMode === 'axial') {
-            const basis = E.HEADING_BASIS[state.pathHeading] || E.HEADING_BASIS['+Y'];
-            ghostDroneGroup.rotation.y = Math.atan2(basis.forward[0], -basis.forward[1]);
-          } else if (Math.hypot(proj.tx, proj.ty) > 1e-3) {
-            ghostDroneGroup.rotation.y = Math.atan2(proj.tx, -proj.ty);
-          }
+          ghostDroneGroup.rotation.y = getFixedHeadingYawRad();
           const tether = new THREE.Line(
             new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...p3), new THREE.Vector3(...g3)]),
             new THREE.LineBasicMaterial({ color: 0xe879f9 })

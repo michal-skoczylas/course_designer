@@ -603,6 +603,7 @@
     const idxX = headers.indexOf('pos_x');
     const idxY = headers.indexOf('pos_y');
     const idxZ = headers.indexOf('pos_z');
+    const idxYaw = headers.indexOf('yaw');
     const idxCmd = headers.indexOf('command');
     const idxState = headers.indexOf('flight_state');
 
@@ -619,6 +620,7 @@
       const z = parseFloat(cols[idxZ]);
       if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
       const t = idxT !== -1 ? parseFloat(cols[idxT]) : i * 0.01;
+      const yawParsed = idxYaw !== -1 && cols.length > idxYaw ? parseFloat(cols[idxYaw]) : NaN;
       const cmd = idxCmd !== -1 ? cols[idxCmd].trim() : 'none';
       const state = idxState !== -1 ? cols[idxState].trim() : '';
       raw.push({
@@ -626,6 +628,7 @@
         x,
         y,
         z,
+        yaw: Number.isFinite(yawParsed) ? yawParsed : null,
         cmd,
         state,
       });
@@ -833,6 +836,7 @@
         x: p.x,
         y: p.y,
         z: p.z,
+        yaw: Number.isFinite(p.yaw) ? p.yaw : null,
         t: Number(p.t) || 0,
         tRel,
         s: cumS,
@@ -843,6 +847,7 @@
 
     const tEnd = points[points.length - 1].t;
     const durationS = Math.max(0, points[points.length - 1].tRel);
+    const hasYaw = points.some(p => Number.isFinite(p.yaw) && Math.abs(p.yaw) > 1e-4);
     return {
       startIdx,
       endIdx,
@@ -850,8 +855,13 @@
       tEnd,
       durationS,
       totalDistM: cumS,
+      hasYaw,
       points,
     };
+  }
+
+  function _toYawRad(val) {
+    return Math.abs(val) > 6.35 ? (val * Math.PI) / 180 : val;
   }
 
   function sampleFlightLogAtTime(activeLog, tRel) {
@@ -859,7 +869,19 @@
     const pts = activeLog.points;
     if (pts.length === 1) {
       const p = pts[0];
-      return { x: p.x, y: p.y, z: p.z, s: 0, tRel: 0, tx: 0, ty: 1, tz: 0, cmd: p.cmd, state: p.state };
+      return {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        yaw: activeLog.hasYaw && Number.isFinite(p.yaw) ? _toYawRad(p.yaw) : null,
+        s: 0,
+        tRel: 0,
+        tx: 0,
+        ty: 1,
+        tz: 0,
+        cmd: p.cmd,
+        state: p.state,
+      };
     }
 
     const t = Math.max(0, Math.min(activeLog.durationS || 0, Number(tRel) || 0));
@@ -894,10 +916,27 @@
     const ty = segLen > 1e-6 ? dy / segLen : 1;
     const tz = segLen > 1e-6 ? dz / segLen : 0;
 
+    let yaw = null;
+    if (activeLog.hasYaw) {
+      if (Number.isFinite(a.yaw) && Number.isFinite(b.yaw)) {
+        const ya = _toYawRad(a.yaw);
+        const yb = _toYawRad(b.yaw);
+        let diff = yb - ya;
+        while (diff > Math.PI) diff -= 2 * Math.PI;
+        while (diff < -Math.PI) diff += 2 * Math.PI;
+        yaw = ya + diff * alpha;
+      } else if (Number.isFinite(a.yaw)) {
+        yaw = _toYawRad(a.yaw);
+      } else if (Number.isFinite(b.yaw)) {
+        yaw = _toYawRad(b.yaw);
+      }
+    }
+
     return {
       x: a.x + (b.x - a.x) * alpha,
       y: a.y + (b.y - a.y) * alpha,
       z: a.z + (b.z - a.z) * alpha,
+      yaw,
       s: a.s + (b.s - a.s) * alpha,
       tRel: t,
       tx,
@@ -1234,11 +1273,13 @@
       const z = Number(s.z);
       if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
       const rawT = Number.isFinite(Number(s.t)) ? Number(s.t) : i * 0.03;
+      const rawYaw = s.yaw !== undefined && s.yaw !== null && s.yaw !== '' ? Number(s.yaw) : NaN;
       valid.push({
         rawT,
         x,
         y,
         z,
+        yaw: Number.isFinite(rawYaw) ? rawYaw : null,
         cmd: String(s.cmd || s.command || 'none').trim() || 'none',
         state: String(s.state || s.flight_state || 'LIVE').trim(),
       });
@@ -1252,6 +1293,7 @@
       x: v.x,
       y: v.y,
       z: v.z,
+      yaw: v.yaw,
       cmd: v.cmd,
       state: v.state,
     }));
